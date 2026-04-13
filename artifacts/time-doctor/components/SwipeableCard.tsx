@@ -21,38 +21,42 @@ type ActionButton = {
 
 type Props = {
   children: React.ReactNode;
+  /**
+   * Delete/single action revealed by RIGHT-SWIPE (card moves right, left panel appears).
+   */
   rightAction?: ActionButton;
+  /**
+   * Add-time/multi actions revealed by LEFT-SWIPE (card moves left, right panel appears).
+   */
   leftActions?: ActionButton[];
   style?: ViewStyle;
 };
 
 const ACTION_WIDTH = 70;
 const THRESHOLD = 50;
+const SPRING = { damping: 18, stiffness: 200 };
 
 export function SwipeableCard({ children, rightAction, leftActions, style }: Props) {
   const colors = useColors();
   const translateX = useSharedValue(0);
 
-  const rightPanelWidth = leftActions ? leftActions.length * ACTION_WIDTH : 0;
-  const leftPanelWidth = rightAction ? ACTION_WIDTH : 0;
+  const deleteRevealWidth = rightAction ? ACTION_WIDTH : 0;
+  const addTimeRevealWidth = leftActions ? leftActions.length * ACTION_WIDTH : 0;
 
   const resetPosition = useCallback(() => {
-    translateX.value = withSpring(0, { damping: 18, stiffness: 200 });
+    translateX.value = withSpring(0, SPRING);
   }, [translateX]);
-
-  const triggerHaptic = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }, []);
 
   const pan = Gesture.Pan()
     .activeOffsetX([-10, 10])
     .failOffsetY([-10, 10])
     .onUpdate((e) => {
       "worklet";
-      if (e.translationX < 0 && leftPanelWidth > 0) {
-        translateX.value = Math.max(e.translationX, -(leftPanelWidth + 20));
-      } else if (e.translationX > 0 && rightPanelWidth > 0) {
-        translateX.value = Math.min(e.translationX, rightPanelWidth + 20);
+      const dx = e.translationX;
+      if (dx > 0 && deleteRevealWidth > 0) {
+        translateX.value = Math.min(dx, deleteRevealWidth + 20);
+      } else if (dx < 0 && addTimeRevealWidth > 0) {
+        translateX.value = Math.max(dx, -(addTimeRevealWidth + 20));
       }
     })
     .onEnd((e) => {
@@ -60,20 +64,20 @@ export function SwipeableCard({ children, rightAction, leftActions, style }: Pro
       const dx = e.translationX;
       const vx = e.velocityX;
 
-      if (dx < 0 && leftPanelWidth > 0) {
-        if (dx < -THRESHOLD || vx < -300) {
-          translateX.value = withSpring(-leftPanelWidth, { damping: 18, stiffness: 200 });
-        } else {
-          translateX.value = withSpring(0, { damping: 18, stiffness: 200 });
-        }
-      } else if (dx > 0 && rightPanelWidth > 0) {
+      if (dx > 0 && deleteRevealWidth > 0) {
         if (dx > THRESHOLD || vx > 300) {
-          translateX.value = withSpring(rightPanelWidth, { damping: 18, stiffness: 200 });
+          translateX.value = withSpring(deleteRevealWidth, SPRING);
         } else {
-          translateX.value = withSpring(0, { damping: 18, stiffness: 200 });
+          translateX.value = withSpring(0, SPRING);
+        }
+      } else if (dx < 0 && addTimeRevealWidth > 0) {
+        if (dx < -THRESHOLD || vx < -300) {
+          translateX.value = withSpring(-addTimeRevealWidth, SPRING);
+        } else {
+          translateX.value = withSpring(0, SPRING);
         }
       } else {
-        translateX.value = withSpring(0, { damping: 18, stiffness: 200 });
+        translateX.value = withSpring(0, SPRING);
       }
     });
 
@@ -81,31 +85,17 @@ export function SwipeableCard({ children, rightAction, leftActions, style }: Pro
     transform: [{ translateX: translateX.value }],
   }));
 
-  const handleLeftAction = useCallback(
-    (action: ActionButton) => {
-      triggerHaptic();
-      action.onPress();
-      resetPosition();
-    },
-    [triggerHaptic, resetPosition]
-  );
-
-  const handleRightAction = useCallback(
-    (action: ActionButton) => {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      action.onPress();
-      resetPosition();
-    },
-    [resetPosition]
-  );
-
   return (
     <View style={[styles.outer, style]}>
       {rightAction && (
-        <View style={[styles.leftReveal, { width: leftPanelWidth }]}>
+        <View style={[styles.deletePanel, { width: deleteRevealWidth }]}>
           <TouchableOpacity
             style={[styles.actionBtn, { backgroundColor: rightAction.color }]}
-            onPress={() => handleRightAction(rightAction)}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              rightAction.onPress();
+              resetPosition();
+            }}
           >
             {rightAction.icon}
             <Text style={styles.actionText}>{rightAction.label}</Text>
@@ -113,12 +103,16 @@ export function SwipeableCard({ children, rightAction, leftActions, style }: Pro
         </View>
       )}
       {leftActions && (
-        <View style={[styles.rightReveal, { width: rightPanelWidth }]}>
+        <View style={[styles.addTimePanel, { width: addTimeRevealWidth }]}>
           {leftActions.map((action, i) => (
             <TouchableOpacity
               key={i}
               style={[styles.actionBtn, { backgroundColor: action.color, width: ACTION_WIDTH }]}
-              onPress={() => handleLeftAction(action)}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                action.onPress();
+                resetPosition();
+              }}
             >
               {action.icon}
               <Text style={styles.actionText}>{action.label}</Text>
@@ -156,7 +150,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     padding: 16,
   },
-  leftReveal: {
+  deletePanel: {
     position: "absolute",
     left: 0,
     top: 0,
@@ -165,7 +159,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     overflow: "hidden",
   },
-  rightReveal: {
+  addTimePanel: {
     position: "absolute",
     right: 0,
     top: 0,

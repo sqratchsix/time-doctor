@@ -420,9 +420,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (record: StopwatchRecord) => {
       const totalSeconds = Math.ceil(record.durationMs / 1000);
       if (totalSeconds < 1) return;
-      addCountdownTimer(totalSeconds);
+      const id = genId();
+      const newTimer: CountdownTimer = {
+        id,
+        totalSeconds,
+        remainingSeconds: totalSeconds,
+        status: "idle",
+      };
+      setCountdownTimers((prev) => [...prev, newTimer]);
+      const interval = setInterval(() => {
+        setCountdownTimers((prev) =>
+          prev.map((t) => {
+            if (t.id !== id) return t;
+            if (t.remainingSeconds <= 1) {
+              clearInterval(interval);
+              countdownRefs.current.delete(id);
+              return { ...t, remainingSeconds: 0, status: "done" };
+            }
+            return { ...t, remainingSeconds: t.remainingSeconds - 1, status: "running" };
+          })
+        );
+      }, 1000);
+      countdownRefs.current.set(id, interval);
+      setCountdownTimers((prev) =>
+        prev.map((t) => (t.id === id ? { ...t, status: "running" } : t))
+      );
     },
-    [addCountdownTimer]
+    []
   );
 
   const addAlarm = useCallback(
