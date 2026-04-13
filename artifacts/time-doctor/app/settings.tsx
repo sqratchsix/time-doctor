@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import React from "react";
+import React, { useState } from "react";
 import {
   Image,
   Platform,
@@ -37,6 +37,8 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { settings, updateSettings } = useApp();
   const topPad = Platform.OS === "web" ? 67 : insets.top;
+
+  const [positionCollapsed, setPositionCollapsed] = useState(true);
 
   const bg = getBackground(settings.backgroundImage);
   const hasBackground = bg.source !== null;
@@ -139,8 +141,24 @@ export default function SettingsScreen() {
 
           {hasBackground && (
             <>
-              <SectionHeader label="POSITION & ZOOM" />
-              <BackgroundAdjuster />
+              <TouchableOpacity
+                style={styles.collapsibleHeader}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setPositionCollapsed((v) => !v);
+                }}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.sectionHeader, styles.sectionHeaderInline, { color: colors.mutedForeground }]}>
+                  POSITION & ZOOM
+                </Text>
+                <Ionicons
+                  name={positionCollapsed ? "chevron-down" : "chevron-up"}
+                  size={14}
+                  color={colors.mutedForeground}
+                />
+              </TouchableOpacity>
+              <BackgroundAdjuster collapsed={positionCollapsed} />
 
               <SectionHeader label="SHADE" />
               <GlassCard>
@@ -315,6 +333,21 @@ const styles = StyleSheet.create({
     marginTop: 24,
     marginBottom: 8,
     marginLeft: 4,
+  },
+  sectionHeaderInline: {
+    marginTop: 0,
+    marginBottom: 0,
+    marginLeft: 0,
+    flex: 1,
+  },
+  collapsibleHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 24,
+    marginBottom: 8,
+    marginLeft: 4,
+    marginRight: 4,
+    gap: 6,
   },
   bgGrid: {
     flexDirection: "row",

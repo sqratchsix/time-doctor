@@ -10,6 +10,7 @@ import Animated, {
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
+  withSpring,
 } from "react-native-reanimated";
 import {
   Gesture,
@@ -25,19 +26,26 @@ const MIN_SCALE = 1.0;
 const MAX_SCALE = 4.0;
 
 function clampOffset(val: number, s: number, dim: number): number {
+  "worklet";
   const maxOff = ((s - 1) / 2) * dim;
   return Math.max(-maxOff, Math.min(maxOff, val));
 }
 
-export function BackgroundAdjuster() {
+type Props = {
+  collapsed: boolean;
+};
+
+export function BackgroundAdjuster({ collapsed }: Props) {
   const colors = useColors();
   const { settings, updateSettings } = useApp();
   const bg = getBackground(settings.backgroundImage);
 
   const [previewWidth, setPreviewWidth] = useState(0);
 
-  const ratio = previewWidth > 0 ? previewWidth / SCREEN.width : 1;
-  const previewHeight = previewWidth * (SCREEN.height / SCREEN.width);
+  const ratioSV = useSharedValue(1);
+  const previewHeight = previewWidth > 0
+    ? previewWidth * (SCREEN.height / SCREEN.width)
+    : 200;
 
   const scale = useSharedValue(settings.backgroundScale);
   const offsetX = useSharedValue(settings.backgroundOffsetX);
@@ -45,6 +53,12 @@ export function BackgroundAdjuster() {
   const baseScale = useSharedValue(settings.backgroundScale);
   const baseOffsetX = useSharedValue(settings.backgroundOffsetX);
   const baseOffsetY = useSharedValue(settings.backgroundOffsetY);
+
+  useEffect(() => {
+    if (previewWidth > 0) {
+      ratioSV.value = previewWidth / SCREEN.width;
+    }
+  }, [previewWidth]);
 
   useEffect(() => {
     scale.value = settings.backgroundScale;
@@ -64,15 +78,18 @@ export function BackgroundAdjuster() {
 
   const pinch = Gesture.Pinch()
     .onStart(() => {
+      "worklet";
       baseScale.value = scale.value;
     })
     .onUpdate((e) => {
+      "worklet";
       const next = Math.max(MIN_SCALE, Math.min(MAX_SCALE, baseScale.value * e.scale));
       scale.value = next;
       offsetX.value = clampOffset(offsetX.value, next, SCREEN.width);
       offsetY.value = clampOffset(offsetY.value, next, SCREEN.height);
     })
     .onEnd(() => {
+      "worklet";
       runOnJS(saveScale)(scale.value);
       runOnJS(saveOffset)(offsetX.value, offsetY.value);
     });
@@ -80,17 +97,21 @@ export function BackgroundAdjuster() {
   const pan = Gesture.Pan()
     .minDistance(4)
     .onStart(() => {
+      "worklet";
       baseOffsetX.value = offsetX.value;
       baseOffsetY.value = offsetY.value;
     })
     .onUpdate((e) => {
+      "worklet";
+      const r = ratioSV.value;
       const s = scale.value;
-      const newX = baseOffsetX.value + e.translationX / ratio;
-      const newY = baseOffsetY.value + e.translationY / ratio;
+      const newX = baseOffsetX.value + (r > 0 ? e.translationX / r : 0);
+      const newY = baseOffsetY.value + (r > 0 ? e.translationY / r : 0);
       offsetX.value = clampOffset(newX, s, SCREEN.width);
       offsetY.value = clampOffset(newY, s, SCREEN.height);
     })
     .onEnd(() => {
+      "worklet";
       runOnJS(saveOffset)(offsetX.value, offsetY.value);
     });
 
@@ -98,10 +119,25 @@ export function BackgroundAdjuster() {
 
   const imageStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateX: offsetX.value * ratio },
-      { translateY: offsetY.value * ratio },
+      { translateX: offsetX.value * ratioSV.value },
+      { translateY: offsetY.value * ratioSV.value },
       { scale: scale.value },
     ],
+  }));
+
+  const collapseAnim = useSharedValue(collapsed ? 0 : 1);
+
+  useEffect(() => {
+    collapseAnim.value = withSpring(collapsed ? 0 : 1, {
+      damping: 20,
+      stiffness: 200,
+    });
+  }, [collapsed]);
+
+  const collapseStyle = useAnimatedStyle(() => ({
+    opacity: collapseAnim.value,
+    transform: [{ scaleY: 0.7 + collapseAnim.value * 0.3 }],
+    overflow: "hidden" as const,
   }));
 
   const onReset = () => {
@@ -111,10 +147,10 @@ export function BackgroundAdjuster() {
     updateSettings({ backgroundScale: 1.0, backgroundOffsetX: 0, backgroundOffsetY: 0 });
   };
 
-  if (!bg.source) return null;
+  if (!bg.source || collapsed) return null;
 
   return (
-    <View>
+    <Animated.View style={collapseStyle}>
       <View
         style={[
           styles.adjusterCard,
@@ -123,10 +159,7 @@ export function BackgroundAdjuster() {
       >
         <GestureDetector gesture={composed}>
           <View
-            style={[
-              styles.preview,
-              { height: previewWidth > 0 ? previewHeight : 200 },
-            ]}
+            style={[styles.preview, { height: previewHeight }]}
             onLayout={(e) => setPreviewWidth(e.nativeEvent.layout.width)}
           >
             <Animated.Image
@@ -141,8 +174,8 @@ export function BackgroundAdjuster() {
               ]}
             />
             <View style={styles.crosshair} pointerEvents="none">
-              <View style={[styles.crosshairH, { backgroundColor: "rgba(255,255,255,0.35)" }]} />
-              <View style={[styles.crosshairV, { backgroundColor: "rgba(255,255,255,0.35)" }]} />
+              <View style={[styles.crosshairH, { backgroundColor: "rgba(255,255,255,0.3)" }]} />
+              <View style={[styles.crosshairV, { backgroundColor: "rgba(255,255,255,0.3)" }]} />
             </View>
             <View style={styles.hintWrap} pointerEvents="none">
               <View style={[styles.hintPill, { backgroundColor: "rgba(0,0,0,0.55)" }]}>
@@ -154,14 +187,10 @@ export function BackgroundAdjuster() {
         </GestureDetector>
 
         <View style={[styles.footer, { borderTopColor: colors.border }]}>
-          <Text style={[styles.scaleLabel, { color: colors.mutedForeground }]}>
-            Zoom
+          <Text style={[styles.scaleLabel, { color: colors.mutedForeground }]}>Zoom</Text>
+          <Text style={[styles.scaleValue, { color: colors.foreground }]}>
+            {Math.round(settings.backgroundScale * 100)}%
           </Text>
-          <Animated.Text
-            style={[styles.scaleValue, { color: colors.foreground }]}
-          >
-            {`${Math.round(settings.backgroundScale * 100)}%`}
-          </Animated.Text>
           <TouchableOpacity
             style={[styles.resetBtn, { borderColor: colors.border }]}
             onPress={onReset}
@@ -171,7 +200,7 @@ export function BackgroundAdjuster() {
           </TouchableOpacity>
         </View>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -184,7 +213,6 @@ const styles = StyleSheet.create({
   preview: {
     width: "100%",
     overflow: "hidden",
-    position: "relative",
   },
   crosshair: {
     ...StyleSheet.absoluteFillObject,
