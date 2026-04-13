@@ -71,15 +71,17 @@ export default function SettingsScreen() {
         await Audio.setAudioModeAsync({
           allowsRecordingIOS: false,
           playsInSilentModeIOS: true,
+          staysActiveInBackground: false,
           shouldDuckAndroid: false,
           playThroughEarpieceAndroid: false,
         });
       }
       const { sound } = await Audio.Sound.createAsync(
         ALARM_TONE_ASSETS[tone],
-        { isLooping: true, volume: settings.volume }
+        { isLooping: true, volume: 1.0 }
       );
       previewSoundRef.current = sound;
+      await sound.setVolumeAsync(settings.volume);
       await sound.playAsync();
       setPreviewingTone(tone);
     } catch {}

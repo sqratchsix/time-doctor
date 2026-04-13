@@ -222,22 +222,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         await Audio.setAudioModeAsync({
           allowsRecordingIOS: false,
           playsInSilentModeIOS: true,
+          staysActiveInBackground: true,
           shouldDuckAndroid: false,
           playThroughEarpieceAndroid: false,
         });
       }
       if (soundRef.current) {
-        await soundRef.current.stopAsync();
-        await soundRef.current.unloadAsync();
+        try { await soundRef.current.stopAsync(); } catch {}
+        try { await soundRef.current.unloadAsync(); } catch {}
         soundRef.current = null;
       }
       const tone = settingsRef.current.alarmTone;
       const asset = ALARM_TONE_ASSETS[tone];
       const { sound } = await Audio.Sound.createAsync(
         asset,
-        { isLooping: true, volume: settingsRef.current.volume }
+        { isLooping: true, volume: 1.0 }
       );
       soundRef.current = sound;
+      await sound.setVolumeAsync(settingsRef.current.volume);
       await sound.playAsync();
 
       if (settingsRef.current.vibration && Platform.OS !== "web") {
