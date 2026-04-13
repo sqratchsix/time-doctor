@@ -85,6 +85,9 @@ type AppContextType = {
   activeAlarmId: string | null;
   dismissAlarm: () => void;
 
+  doneCountdownId: string | null;
+  dismissCountdownAlarm: () => void;
+
   settings: AppSettings;
   updateSettings: (s: Partial<AppSettings>) => void;
 };
@@ -135,6 +138,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [alarms, setAlarms] = useState<AlarmItem[]>([]);
   const [settings, setSettings] = useState<AppSettings>(defaultSettings);
   const [activeAlarmId, setActiveAlarmId] = useState<string | null>(null);
+  const [doneCountdownId, setDoneCountdownId] = useState<string | null>(null);
+  const doneCountdownIdRef = useRef<string | null>(null);
 
   const stopwatchRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const stopwatchStartRef = useRef<number>(0);
@@ -163,6 +168,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     activeAlarmIdRef.current = activeAlarmId;
   }, [activeAlarmId]);
+
+  useEffect(() => {
+    doneCountdownIdRef.current = doneCountdownId;
+  }, [doneCountdownId]);
 
   useEffect(() => {
     stopwatchStatusRef.current = stopwatchStatus;
@@ -293,6 +302,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (alarmCheckRef.current) clearInterval(alarmCheckRef.current);
     };
   }, [playAlarmSound]);
+
+  useEffect(() => {
+    if (doneCountdownIdRef.current) return;
+    const done = countdownTimers.find((t) => t.status === "done");
+    if (done) {
+      setDoneCountdownId(done.id);
+      playAlarmSound();
+    }
+  }, [countdownTimers, playAlarmSound]);
 
   const addCountdownTimer = useCallback((totalSeconds: number) => {
     setCountdownTimers((prev) => [
@@ -515,6 +533,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     stopAlarmSound();
   }, [stopAlarmSound]);
 
+  const dismissCountdownAlarm = useCallback(() => {
+    const id = doneCountdownIdRef.current;
+    setDoneCountdownId(null);
+    stopAlarmSound();
+    if (id) {
+      setCountdownTimers((prev) =>
+        prev.map((t) => (t.id === id && t.status === "done" ? { ...t, status: "paused" } : t))
+      );
+    }
+  }, [stopAlarmSound]);
+
   const updateSettings = useCallback((s: Partial<AppSettings>) => {
     setSettings((prev) => ({ ...prev, ...s }));
   }, []);
@@ -546,6 +575,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         toggleAlarm,
         activeAlarmId,
         dismissAlarm,
+        doneCountdownId,
+        dismissCountdownAlarm,
         settings,
         updateSettings,
       }}

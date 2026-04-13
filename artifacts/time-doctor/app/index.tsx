@@ -13,6 +13,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useColorScheme,
   View,
 } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -62,13 +63,19 @@ function SwipePage({ children, activeTab, total, goToTab }: SwipePageProps) {
 
 export default function HomeScreen() {
   const colors = useColors();
+  const colorScheme = useColorScheme();
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
   const indicatorX = useRef(new Animated.Value(0)).current;
-  const { activeAlarmId, alarms, dismissAlarm, settings } = useApp();
+  const { activeAlarmId, alarms, dismissAlarm, doneCountdownId, dismissCountdownAlarm, settings } = useApp();
 
   const firingAlarm = alarms.find((a) => a.id === activeAlarmId) ?? null;
+  const isCountdownDone = doneCountdownId !== null;
+  const showModal = firingAlarm !== null || isCountdownDone;
+  const modalCardBg = colorScheme === "dark"
+    ? "rgba(15,17,30,0.70)"
+    : "rgba(240,242,247,0.70)";
   const bg = getBackground(settings.backgroundImage);
   const hasBackground = bg.source !== null;
 
@@ -240,7 +247,7 @@ export default function HomeScreen() {
       </ScrollView>
 
       <Modal
-        visible={firingAlarm !== null}
+        visible={showModal}
         transparent
         animationType="fade"
         testID="alarm-modal"
@@ -249,21 +256,25 @@ export default function HomeScreen() {
           <View
             style={[
               styles.alarmModalCard,
-              { backgroundColor: colors.card, borderColor: colors.glassBorder },
+              { backgroundColor: modalCardBg, borderColor: colors.glassBorder },
             ]}
           >
             <View
               style={[
                 styles.alarmIconCircle,
-                { backgroundColor: colors.primary + "22" },
+                { backgroundColor: colors.primary + "33" },
               ]}
             >
-              <Ionicons name="alarm" size={48} color={colors.primary} />
+              <Ionicons
+                name={isCountdownDone ? "timer-outline" : "alarm"}
+                size={48}
+                color={colors.primary}
+              />
             </View>
             <Text style={[styles.alarmModalTitle, { color: colors.foreground }]}>
-              Alarm
+              {isCountdownDone ? "Time's Up!" : "Alarm"}
             </Text>
-            {firingAlarm && (
+            {firingAlarm && !isCountdownDone && (
               <Text style={[styles.alarmModalTime, { color: colors.foreground }]}>
                 {String(firingAlarm.hour).padStart(2, "0")}:
                 {String(firingAlarm.minute).padStart(2, "0")}{" "}
@@ -274,7 +285,11 @@ export default function HomeScreen() {
               style={[styles.dismissBtn, { backgroundColor: colors.primary }]}
               onPress={() => {
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                dismissAlarm();
+                if (isCountdownDone) {
+                  dismissCountdownAlarm();
+                } else {
+                  dismissAlarm();
+                }
               }}
               testID="dismiss-alarm"
             >
