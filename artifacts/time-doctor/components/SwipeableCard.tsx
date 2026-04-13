@@ -102,42 +102,42 @@ export function SwipeableCard({ children, rightAction, leftActions, style }: Pro
       : undefined;
 
   return (
-    <GestureDetector gesture={pan}>
-      <View
-        style={[styles.outer, style]}
-        onLayout={onOuterLayout}
+    <View
+      style={[styles.outer, style]}
+      onLayout={onOuterLayout}
+    >
+      <Animated.View
+        style={[
+          styles.row,
+          rowStyle,
+          rowWidth ? { width: rowWidth } : undefined,
+        ]}
       >
-        <Animated.View
-          style={[
-            styles.row,
-            rowStyle,
-            rowWidth ? { width: rowWidth } : undefined,
-          ]}
-        >
-          {leftActions && leftActions.length > 0 && (
-            <View style={[styles.leftPanel, { width: addActionsRevealWidth }]}>
-              {leftActions.map((action, i) => (
-                <TouchableOpacity
-                  key={i}
-                  style={[
-                    styles.leftActionBtn,
-                    { backgroundColor: action.color },
-                    i < leftActions.length - 1 && styles.leftActionBtnGap,
-                  ]}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    action.onPress();
-                    snapToRest();
-                  }}
-                >
-                  {action.icon}
-                  <Text style={styles.actionText}>{action.label}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
+        {leftActions && leftActions.length > 0 && (
+          <View style={[styles.leftPanel, { width: addActionsRevealWidth }]}>
+            {leftActions.map((action, i) => (
+              <TouchableOpacity
+                key={i}
+                style={[
+                  styles.leftActionBtn,
+                  { backgroundColor: action.color },
+                  i < leftActions.length - 1 && styles.leftActionBtnGap,
+                ]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  action.onPress();
+                  snapToRest();
+                }}
+              >
+                {action.icon}
+                <Text style={styles.actionText}>{action.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
 
-          <View
+        <GestureDetector gesture={pan}>
+          <Animated.View
             style={[
               styles.card,
               cardWidth > 0 ? { width: cardWidth } : { flex: 1 },
@@ -154,26 +154,26 @@ export function SwipeableCard({ children, rightAction, leftActions, style }: Pro
             >
               {children}
             </View>
-          </View>
+          </Animated.View>
+        </GestureDetector>
 
-          {rightAction && (
-            <View style={[styles.rightPanel, { width: deleteRevealWidth }]}>
-              <TouchableOpacity
-                style={[styles.rightActionBtn, { backgroundColor: rightAction.color }]}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  rightAction.onPress();
-                  snapToRest();
-                }}
-              >
-                {rightAction.icon}
-                <Text style={styles.actionText}>{rightAction.label}</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-        </Animated.View>
-      </View>
-    </GestureDetector>
+        {rightAction && (
+          <View style={[styles.rightPanel, { width: deleteRevealWidth }]}>
+            <TouchableOpacity
+              style={[styles.rightActionBtn, { backgroundColor: rightAction.color }]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                rightAction.onPress();
+                snapToRest();
+              }}
+            >
+              {rightAction.icon}
+              <Text style={styles.actionText}>{rightAction.label}</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      </Animated.View>
+    </View>
   );
 }
 
