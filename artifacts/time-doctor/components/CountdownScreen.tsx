@@ -68,7 +68,6 @@ function TimerCard({ timer }: { timer: CountdownTimer }) {
             size="medium"
             fontSize={26}
             showHours
-            showMsPlaceholder
           />
           <View style={styles.cardActions}>
             <TouchableOpacity
