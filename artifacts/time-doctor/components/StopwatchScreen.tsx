@@ -18,17 +18,13 @@ const ITEM_HEIGHT = 48;
 
 function PickerDisplay({
   value,
-  max,
-  width = 72,
+  width = 60,
 }: {
   value: number;
-  max: number;
   width?: number;
 }) {
   const colors = useColors();
   const str = String(value).padStart(2, "0");
-  const prev = String((value - 1 + max) % max).padStart(2, "0");
-  const next = String((value + 1) % max).padStart(2, "0");
 
   return (
     <View
@@ -51,15 +47,11 @@ function PickerDisplay({
         }}
         pointerEvents="none"
       />
-      <View style={{ height: ITEM_HEIGHT, alignItems: "center", justifyContent: "center" }}>
-        <Text style={[styles.dimText, { color: colors.mutedForeground }]}>{prev}</Text>
-      </View>
+      <View style={{ height: ITEM_HEIGHT }} />
       <View style={{ height: ITEM_HEIGHT, alignItems: "center", justifyContent: "center" }}>
         <Text style={[styles.selText, { color: colors.primary }]}>{str}</Text>
       </View>
-      <View style={{ height: ITEM_HEIGHT, alignItems: "center", justifyContent: "center" }}>
-        <Text style={[styles.dimText, { color: colors.mutedForeground }]}>{next}</Text>
-      </View>
+      <View style={{ height: ITEM_HEIGHT }} />
     </View>
   );
 }
@@ -134,7 +126,7 @@ export function StopwatchScreen() {
     stopwatchRecords,
   } = useApp();
 
-  const { h, m, s } = formatMs(stopwatchMs);
+  const { h, m, s, cs } = formatMs(stopwatchMs);
   const isRunning = stopwatchStatus === "running";
   const isIdle = stopwatchStatus === "idle";
 
@@ -154,11 +146,13 @@ export function StopwatchScreen() {
       <GlassCard style={styles.mainCard} noPadding>
         <View style={styles.pickerInner}>
           <View style={styles.pickerRow}>
-            <PickerDisplay value={h} max={24} />
+            <PickerDisplay value={h} />
             <Text style={[styles.colon, { color: colors.mutedForeground }]}>:</Text>
-            <PickerDisplay value={m} max={60} />
+            <PickerDisplay value={m} />
             <Text style={[styles.colon, { color: colors.mutedForeground }]}>:</Text>
-            <PickerDisplay value={s} max={60} />
+            <PickerDisplay value={s} />
+            <Text style={[styles.dot, { color: colors.mutedForeground }]}>.</Text>
+            <PickerDisplay value={cs} />
           </View>
           <View style={styles.pickerFooter}>
             <TouchableOpacity
@@ -236,6 +230,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     marginBottom: 2,
   },
+  dot: {
+    fontSize: 26,
+    fontFamily: "Inter_300Light",
+    paddingHorizontal: 2,
+    marginBottom: 2,
+    opacity: 0.6,
+  },
   pickerFooter: {
     flexDirection: "row",
     alignItems: "center",
@@ -266,13 +267,6 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_700Bold",
     fontVariant: ["tabular-nums"],
     letterSpacing: -0.5,
-  },
-  dimText: {
-    fontSize: 20,
-    fontFamily: "Inter_400Regular",
-    fontVariant: ["tabular-nums"],
-    letterSpacing: -0.5,
-    opacity: 0.5,
   },
   list: {
     flex: 1,
