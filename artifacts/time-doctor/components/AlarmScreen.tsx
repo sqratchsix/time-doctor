@@ -116,6 +116,7 @@ export function AlarmScreen() {
               values={HOURS_12}
               selectedIndex={hIdx}
               onSelect={setHIdx}
+              onReset={() => setHIdx(0)}
               width={72}
               itemHeight={48}
             />
@@ -124,6 +125,7 @@ export function AlarmScreen() {
               values={MINUTES}
               selectedIndex={mIdx}
               onSelect={setMIdx}
+              onReset={() => setMIdx(0)}
               width={72}
               itemHeight={48}
             />
@@ -132,6 +134,7 @@ export function AlarmScreen() {
               values={AMPM}
               selectedIndex={ampmIdx}
               onSelect={setAmpmIdx}
+              onReset={() => setAmpmIdx(0)}
               width={64}
               itemHeight={48}
             />

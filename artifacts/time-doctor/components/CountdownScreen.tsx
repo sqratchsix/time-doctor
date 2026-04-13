@@ -129,6 +129,7 @@ export function CountdownScreen() {
               values={HOURS}
               selectedIndex={hIdx}
               onSelect={setHIdx}
+              onReset={() => setHIdx(0)}
               width={72}
               itemHeight={48}
               visibleCount={3}
@@ -138,6 +139,7 @@ export function CountdownScreen() {
               values={MINS}
               selectedIndex={mIdx}
               onSelect={setMIdx}
+              onReset={() => setMIdx(0)}
               width={72}
               itemHeight={48}
               visibleCount={3}
@@ -147,6 +149,7 @@ export function CountdownScreen() {
               values={SECS}
               selectedIndex={sIdx}
               onSelect={setSIdx}
+              onReset={() => setSIdx(0)}
               width={72}
               itemHeight={48}
               visibleCount={3}
