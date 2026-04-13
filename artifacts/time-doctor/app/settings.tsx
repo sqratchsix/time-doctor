@@ -23,7 +23,7 @@ import { BackgroundImage } from "@/components/BackgroundImage";
 import { BackgroundAdjuster } from "@/components/BackgroundAdjuster";
 import { BACKGROUNDS, getBackground } from "@/constants/backgrounds";
 
-const TONES: AlarmTone[] = ["Default", "Bell", "Chime", "Digital", "Radar"];
+const TONES: AlarmTone[] = ["Delayme", "Delicate 1", "Delicate 2", "Digitalquatro", "Old Vibe", "Waiting", "Whatavibe"];
 
 function SectionHeader({ label }: { label: string }) {
   const colors = useColors();

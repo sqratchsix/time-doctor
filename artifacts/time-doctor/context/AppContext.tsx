@@ -36,11 +36,13 @@ export type AlarmItem = {
 };
 
 export type AlarmTone =
-  | "Default"
-  | "Bell"
-  | "Chime"
-  | "Digital"
-  | "Radar";
+  | "Delayme"
+  | "Delicate 1"
+  | "Delicate 2"
+  | "Digitalquatro"
+  | "Old Vibe"
+  | "Waiting"
+  | "Whatavibe";
 
 export type BackgroundImageId = "none" | "bg1";
 
@@ -88,7 +90,7 @@ type AppContextType = {
 };
 
 const defaultSettings: AppSettings = {
-  alarmTone: "Default",
+  alarmTone: "Delayme",
   volume: 0.8,
   vibration: true,
   backgroundImage: "bg1",
@@ -112,11 +114,13 @@ const STORAGE_KEYS = {
 };
 
 export const ALARM_TONE_ASSETS: Record<AlarmTone, number> = {
-  Default: require("../assets/sounds/default.mp3") as number,
-  Bell: require("../assets/sounds/bell.mp3") as number,
-  Chime: require("../assets/sounds/chime.mp3") as number,
-  Digital: require("../assets/sounds/digital.mp3") as number,
-  Radar: require("../assets/sounds/radar.mp3") as number,
+  "Delayme": require("../assets/sounds/delayme.mp3") as number,
+  "Delicate 1": require("../assets/sounds/delicate1.mp3") as number,
+  "Delicate 2": require("../assets/sounds/delicate2.mp3") as number,
+  "Digitalquatro": require("../assets/sounds/digitalquatro.mp3") as number,
+  "Old Vibe": require("../assets/sounds/old_vibe.mp3") as number,
+  "Waiting": require("../assets/sounds/waiting.mp3") as number,
+  "Whatavibe": require("../assets/sounds/whatavibe.mp3") as number,
 };
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
