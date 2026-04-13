@@ -186,6 +186,7 @@ export default function HomeScreen() {
         ref={scrollRef}
         horizontal
         pagingEnabled
+        scrollEnabled={false}
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onScrollEnd}
         scrollEventThrottle={16}
