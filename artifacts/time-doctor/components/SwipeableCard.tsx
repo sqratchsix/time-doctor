@@ -47,7 +47,8 @@ export function SwipeableCard({ children, rightAction, leftActions, style }: Pro
   const [cardWidth, setCardWidth] = useState(0);
 
   const deleteRevealWidth = rightAction ? ACTION_WIDTH : 0;
-  const addActionsRevealWidth = leftActions ? leftActions.length * ACTION_WIDTH : 0;
+  // Left actions stack vertically, so they only need one button-width of reveal space
+  const addActionsRevealWidth = leftActions && leftActions.length > 0 ? ACTION_WIDTH : 0;
 
   // Row layout: [leftActions | card | rightAction]
   // At rest: row is offset so only the card is visible
@@ -115,28 +116,22 @@ export function SwipeableCard({ children, rightAction, leftActions, style }: Pro
         {leftActions && leftActions.length > 0 && (
           <View style={[styles.leftPanel, { width: addActionsRevealWidth }]}>
             {leftActions.map((action, i) => (
-              <View
+              <TouchableOpacity
                 key={i}
                 style={[
-                  styles.btnWrap,
-                  { paddingRight: i === leftActions.length - 1 ? BTN_GAP : BTN_GAP / 2 },
+                  styles.leftActionBtn,
+                  { backgroundColor: action.color },
+                  i < leftActions.length - 1 && styles.leftActionBtnGap,
                 ]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  action.onPress();
+                  snapToRest();
+                }}
               >
-                <TouchableOpacity
-                  style={[
-                    styles.actionBtn,
-                    { backgroundColor: action.color, width: BTN_WIDTH },
-                  ]}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    action.onPress();
-                    snapToRest();
-                  }}
-                >
-                  {action.icon}
-                  <Text style={styles.actionText}>{action.label}</Text>
-                </TouchableOpacity>
-              </View>
+                {action.icon}
+                <Text style={styles.actionText}>{action.label}</Text>
+              </TouchableOpacity>
             ))}
           </View>
         )}
@@ -164,22 +159,17 @@ export function SwipeableCard({ children, rightAction, leftActions, style }: Pro
 
         {rightAction && (
           <View style={[styles.rightPanel, { width: deleteRevealWidth }]}>
-            <View style={[styles.btnWrap, { paddingLeft: BTN_GAP }]}>
-              <TouchableOpacity
-                style={[
-                  styles.actionBtn,
-                  { backgroundColor: rightAction.color, width: BTN_WIDTH },
-                ]}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  rightAction.onPress();
-                  snapToRest();
-                }}
-              >
-                {rightAction.icon}
-                <Text style={styles.actionText}>{rightAction.label}</Text>
-              </TouchableOpacity>
-            </View>
+            <TouchableOpacity
+              style={[styles.rightActionBtn, { backgroundColor: rightAction.color }]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                rightAction.onPress();
+                snapToRest();
+              }}
+            >
+              {rightAction.icon}
+              <Text style={styles.actionText}>{rightAction.label}</Text>
+            </TouchableOpacity>
           </View>
         )}
       </Animated.View>
@@ -197,26 +187,30 @@ const styles = StyleSheet.create({
     alignItems: "stretch",
   },
   leftPanel: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "flex-end",
-  },
-  rightPanel: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "flex-start",
-  },
-  btnWrap: {
+    flexDirection: "column",
     alignSelf: "stretch",
-    justifyContent: "center",
+    paddingRight: BTN_GAP,
   },
-  actionBtn: {
-    alignSelf: "stretch",
+  leftActionBtn: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
     gap: 4,
-    borderRadius: 16,
-    paddingHorizontal: 6,
+    borderRadius: 14,
+  },
+  leftActionBtnGap: {
+    marginBottom: 2,
+  },
+  rightPanel: {
+    alignSelf: "stretch",
+    paddingLeft: BTN_GAP,
+  },
+  rightActionBtn: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    borderRadius: 14,
   },
   actionText: {
     color: "#ffffff",
