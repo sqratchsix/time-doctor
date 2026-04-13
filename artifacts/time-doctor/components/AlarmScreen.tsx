@@ -64,25 +64,27 @@ function AlarmCard({ alarm }: { alarm: AlarmItem }) {
             {h}:{m}
             <Text style={styles.alarmAmpm}> {alarm.ampm}</Text>
           </Text>
-          <Text style={[styles.fireNote, { color: colors.mutedForeground }]}>
-            Fires {nextFireLabel}
-          </Text>
           {alarm.label ? (
-            <Text style={[styles.alarmLabel, { color: colors.mutedForeground }]}> 
+            <Text style={[styles.alarmLabel, { color: colors.mutedForeground }]}>
               {alarm.label}
             </Text>
           ) : null}
         </View>
-        <Switch
-          value={alarm.enabled}
-          onValueChange={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            toggleAlarm(alarm.id);
-          }}
-          trackColor={{ false: colors.alarmOff, true: colors.alarmOn }}
-          thumbColor="#ffffff"
-          testID={`alarm-toggle-${alarm.id}`}
-        />
+        <View style={styles.rightCol}>
+          <Text style={[styles.fireNote, { color: colors.mutedForeground }]}>
+            {nextFireLabel}
+          </Text>
+          <Switch
+            value={alarm.enabled}
+            onValueChange={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              toggleAlarm(alarm.id);
+            }}
+            trackColor={{ false: colors.alarmOff, true: colors.alarmOn }}
+            thumbColor="#ffffff"
+            testID={`alarm-toggle-${alarm.id}`}
+          />
+        </View>
       </View>
     </SwipeableCard>
   );
@@ -237,6 +239,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
+  rightCol: {
+    alignItems: "flex-end",
+    gap: 4,
+  },
   alarmTime: {
     fontSize: 38,
     fontFamily: "Inter_700Bold",
@@ -251,7 +257,7 @@ const styles = StyleSheet.create({
   fireNote: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    marginTop: 4,
+    textAlign: "right",
   },
   alarmLabel: {
     fontSize: 13,
