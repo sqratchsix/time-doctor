@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   Image,
   Platform,
@@ -14,8 +14,9 @@ import {
 import { ScrollView } from "react-native-gesture-handler";
 import Slider from "@react-native-community/slider";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Audio } from "expo-av";
 import { useColors } from "@/hooks/useColors";
-import { useApp, AlarmTone, BackgroundImageId } from "@/context/AppContext";
+import { useApp, AlarmTone, BackgroundImageId, ALARM_TONE_ASSETS } from "@/context/AppContext";
 import { GlassCard } from "@/components/GlassCard";
 import { BackgroundImage } from "@/components/BackgroundImage";
 import { BackgroundAdjuster } from "@/components/BackgroundAdjuster";
@@ -39,6 +40,60 @@ export default function SettingsScreen() {
   const topPad = Platform.OS === "web" ? 67 : insets.top;
 
   const [positionCollapsed, setPositionCollapsed] = useState(true);
+  const [previewingTone, setPreviewingTone] = useState<AlarmTone | null>(null);
+  const previewSoundRef = useRef<Audio.Sound | null>(null);
+
+  const stopPreview = useCallback(async () => {
+    try {
+      if (previewSoundRef.current) {
+        await previewSoundRef.current.stopAsync();
+        await previewSoundRef.current.unloadAsync();
+        previewSoundRef.current = null;
+      }
+    } catch {}
+    setPreviewingTone(null);
+  }, []);
+
+  const handleTonePress = useCallback(async (tone: AlarmTone) => {
+    Haptics.selectionAsync();
+    updateSettings({ alarmTone: tone });
+    if (previewingTone === tone) {
+      await stopPreview();
+      return;
+    }
+    try {
+      if (previewSoundRef.current) {
+        await previewSoundRef.current.stopAsync();
+        await previewSoundRef.current.unloadAsync();
+        previewSoundRef.current = null;
+      }
+      if (Platform.OS !== "web") {
+        await Audio.setAudioModeAsync({
+          allowsRecordingIOS: false,
+          playsInSilentModeIOS: true,
+          shouldDuckAndroid: false,
+          playThroughEarpieceAndroid: false,
+        });
+      }
+      const { sound } = await Audio.Sound.createAsync(
+        ALARM_TONE_ASSETS[tone],
+        { isLooping: true, volume: settings.volume }
+      );
+      previewSoundRef.current = sound;
+      await sound.playAsync();
+      setPreviewingTone(tone);
+    } catch {}
+  }, [previewingTone, settings.volume, stopPreview, updateSettings]);
+
+  useEffect(() => {
+    return () => {
+      if (previewSoundRef.current) {
+        previewSoundRef.current.stopAsync().then(() => {
+          previewSoundRef.current?.unloadAsync();
+        }).catch(() => {});
+      }
+    };
+  }, []);
 
   const bg = getBackground(settings.backgroundImage);
   const hasBackground = bg.source !== null;
@@ -190,45 +245,48 @@ export default function SettingsScreen() {
 
           <SectionHeader label="ALARM TONE" />
           <GlassCard noPadding>
-            {TONES.map((tone, i) => (
-              <TouchableOpacity
-                key={tone}
-                style={[
-                  styles.toneRow,
-                  i < TONES.length - 1 && {
-                    borderBottomWidth: StyleSheet.hairlineWidth,
-                    borderBottomColor: colors.border,
-                  },
-                ]}
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  updateSettings({ alarmTone: tone });
-                }}
-                testID={`tone-${tone}`}
-              >
-                <View style={styles.toneLeft}>
-                  <Ionicons
-                    name="musical-note-outline"
-                    size={18}
-                    color={settings.alarmTone === tone ? colors.primary : colors.mutedForeground}
-                  />
-                  <Text
-                    style={[
-                      styles.toneLabel,
-                      {
-                        color: settings.alarmTone === tone ? colors.foreground : colors.mutedForeground,
-                        fontFamily: settings.alarmTone === tone ? "Inter_600SemiBold" : "Inter_400Regular",
-                      },
-                    ]}
-                  >
-                    {tone}
-                  </Text>
-                </View>
-                {settings.alarmTone === tone && (
-                  <Ionicons name="checkmark" size={18} color={colors.primary} />
-                )}
-              </TouchableOpacity>
-            ))}
+            {TONES.map((tone, i) => {
+              const isSelected = settings.alarmTone === tone;
+              const isPreviewing = previewingTone === tone;
+              return (
+                <TouchableOpacity
+                  key={tone}
+                  style={[
+                    styles.toneRow,
+                    i < TONES.length - 1 && {
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      borderBottomColor: colors.border,
+                    },
+                  ]}
+                  onPress={() => handleTonePress(tone)}
+                  testID={`tone-${tone}`}
+                >
+                  <View style={styles.toneLeft}>
+                    <Ionicons
+                      name={isPreviewing ? "volume-high" : "musical-note-outline"}
+                      size={18}
+                      color={isSelected || isPreviewing ? colors.primary : colors.mutedForeground}
+                    />
+                    <Text
+                      style={[
+                        styles.toneLabel,
+                        {
+                          color: isSelected || isPreviewing ? colors.foreground : colors.mutedForeground,
+                          fontFamily: isSelected ? "Inter_600SemiBold" : "Inter_400Regular",
+                        },
+                      ]}
+                    >
+                      {tone}
+                    </Text>
+                  </View>
+                  {isPreviewing ? (
+                    <Ionicons name="stop-circle" size={20} color={colors.primary} />
+                  ) : isSelected ? (
+                    <Ionicons name="checkmark" size={18} color={colors.primary} />
+                  ) : null}
+                </TouchableOpacity>
+              );
+            })}
           </GlassCard>
 
           <SectionHeader label="VOLUME" />

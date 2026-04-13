@@ -110,7 +110,7 @@ const STORAGE_KEYS = {
   settings: "td_settings",
 };
 
-const ALARM_TONE_ASSETS: Record<AlarmTone, number> = {
+export const ALARM_TONE_ASSETS: Record<AlarmTone, number> = {
   Default: require("../assets/sounds/default.mp3") as number,
   Bell: require("../assets/sounds/bell.mp3") as number,
   Chime: require("../assets/sounds/chime.mp3") as number,
