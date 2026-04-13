@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   Dimensions,
   Image as RNImage,
+  ImageSourcePropType,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -32,9 +33,9 @@ const MAX_SCALE = 4.0;
  * extends `maxBase * s` from its center, so the maximum safe translation before
  * an edge is exposed is `maxBase * s − halfScreenDim`.
  */
-function getCoverHalfDims(source: number | null): { halfW: number; halfH: number } {
+function getCoverHalfDims(source: ImageSourcePropType | null): { halfW: number; halfH: number } {
   if (!source) return { halfW: SCREEN.width / 2, halfH: SCREEN.height / 2 };
-  const asset = RNImage.resolveAssetSource(source);
+  const asset = RNImage.resolveAssetSource(source as number);
   if (!asset?.width || !asset?.height) {
     return { halfW: SCREEN.width / 2, halfH: SCREEN.height / 2 };
   }
@@ -102,14 +103,14 @@ export function BackgroundAdjuster({ collapsed }: Props) {
   const halfCoverH = useSharedValue(SCREEN.height / 2);
 
   // Compute cover dimensions from image metadata
-  const applyImageDims = useCallback((src: number | null) => {
+  const applyImageDims = useCallback((src: ImageSourcePropType | null) => {
     const { halfW, halfH } = getCoverHalfDims(src);
     halfCoverW.value = halfW;
     halfCoverH.value = halfH;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    applyImageDims(bg.source as number | null);
+    applyImageDims(bg.source as ImageSourcePropType | null);
   }, [settings.backgroundImage]);
 
   useEffect(() => {
