@@ -5,7 +5,6 @@ import React, { useRef, useState } from "react";
 import {
   Animated,
   Dimensions,
-  ImageBackground,
   Modal,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -20,6 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { useApp } from "@/context/AppContext";
 import { getBackground } from "@/constants/backgrounds";
+import { BackgroundImage } from "@/components/BackgroundImage";
 import { CountdownScreen } from "@/components/CountdownScreen";
 import { StopwatchScreen } from "@/components/StopwatchScreen";
 import { AlarmScreen } from "@/components/AlarmScreen";
@@ -253,19 +253,16 @@ export default function HomeScreen() {
 
   if (hasBackground && bg.source) {
     return (
-      <ImageBackground
-        source={bg.source}
-        style={styles.root}
-        resizeMode="cover"
-      >
-        <View
-          style={[
-            styles.shadeOverlay,
-            { backgroundColor: `rgba(0,0,0,${settings.backgroundShade})` },
-          ]}
+      <View style={styles.root}>
+        <BackgroundImage
+          source={bg.source}
+          shade={settings.backgroundShade}
+          scale={settings.backgroundScale}
+          offsetX={settings.backgroundOffsetX}
+          offsetY={settings.backgroundOffsetY}
         />
         {content}
-      </ImageBackground>
+      </View>
     );
   }
 
@@ -279,10 +276,6 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-  },
-  shadeOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 0,
   },
   inner: {
     flex: 1,

@@ -49,6 +49,9 @@ export type AppSettings = {
   vibration: boolean;
   backgroundImage: BackgroundImageId;
   backgroundShade: number;
+  backgroundScale: number;
+  backgroundOffsetX: number;
+  backgroundOffsetY: number;
 };
 
 type AppContextType = {
@@ -86,6 +89,9 @@ const defaultSettings: AppSettings = {
   vibration: true,
   backgroundImage: "bg1",
   backgroundShade: 0.55,
+  backgroundScale: 1.0,
+  backgroundOffsetX: 0,
+  backgroundOffsetY: 0,
 };
 
 const AppContext = createContext<AppContextType | null>(null);
