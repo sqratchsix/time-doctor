@@ -8,6 +8,7 @@ type Props = {
   seconds: number;
   ms?: number;
   size?: "large" | "medium" | "small";
+  fontSize?: number;
   color?: string;
   showMs?: boolean;
   showMsPlaceholder?: boolean;
@@ -20,6 +21,7 @@ export function TimeDisplay({
   seconds,
   ms,
   size = "large",
+  fontSize: fontSizeProp,
   color,
   showMs = false,
   showMsPlaceholder = false,
@@ -28,9 +30,10 @@ export function TimeDisplay({
   const colors = useColors();
   const displayColor = color ?? colors.timeDisplay;
 
-  const fontSize = size === "large" ? 46 : size === "medium" ? 32 : 22;
-  const colonSize = size === "large" ? 40 : size === "medium" ? 28 : 19;
-  const msSize = size === "large" ? 26 : size === "medium" ? 18 : 14;
+  const baseSize = size === "large" ? 46 : size === "medium" ? 32 : 22;
+  const fontSize = fontSizeProp ?? baseSize;
+  const colonSize = Math.round(fontSize * (size === "large" ? 40 / 46 : size === "medium" ? 28 / 32 : 19 / 22));
+  const msSize = Math.round(fontSize * (size === "large" ? 26 / 46 : size === "medium" ? 18 / 32 : 14 / 22));
 
   const h = String(hours).padStart(2, "0");
   const m = String(minutes).padStart(2, "0");

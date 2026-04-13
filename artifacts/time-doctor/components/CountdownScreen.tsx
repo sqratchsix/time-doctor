@@ -66,6 +66,7 @@ function TimerCard({ timer }: { timer: CountdownTimer }) {
             minutes={m}
             seconds={s}
             size="medium"
+            fontSize={26}
             showHours
             showMsPlaceholder
           />
