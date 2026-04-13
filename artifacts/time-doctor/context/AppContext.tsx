@@ -1,5 +1,14 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Audio } from "expo-av";
+import * as Haptics from "expo-haptics";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Platform } from "react-native";
 
 export type CountdownTimer = {
@@ -54,11 +63,14 @@ type AppContextType = {
   resetStopwatch: () => void;
   stopwatchRecords: StopwatchRecord[];
   deleteStopwatchRecord: (id: string) => void;
+  startCountdownFromRecord: (record: StopwatchRecord) => void;
 
   alarms: AlarmItem[];
   addAlarm: (hour: number, minute: number, ampm: "AM" | "PM") => void;
   deleteAlarm: (id: string) => void;
   toggleAlarm: (id: string) => void;
+  activeAlarmId: string | null;
+  dismissAlarm: () => void;
 
   settings: AppSettings;
   updateSettings: (s: Partial<AppSettings>) => void;
@@ -83,19 +95,62 @@ const STORAGE_KEYS = {
   settings: "td_settings",
 };
 
+const ALARM_TONE_URLS: Record<AlarmTone, string> = {
+  Default:
+    "https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3",
+  Bell:
+    "https://www.soundjay.com/button/sounds/beep-01a.mp3",
+  Chime:
+    "https://www.soundjay.com/misc/sounds/bell-ringing-01.mp3",
+  Digital:
+    "https://www.soundjay.com/button/sounds/beep-07.mp3",
+  Radar:
+    "https://www.soundjay.com/button/sounds/beep-09.mp3",
+};
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [countdownTimers, setCountdownTimers] = useState<CountdownTimer[]>([]);
   const [stopwatchMs, setStopwatchMs] = useState(0);
-  const [stopwatchStatus, setStopwatchStatus] = useState<"idle" | "running" | "paused">("idle");
-  const [stopwatchRecords, setStopwatchRecords] = useState<StopwatchRecord[]>([]);
+  const [stopwatchStatus, setStopwatchStatus] = useState<
+    "idle" | "running" | "paused"
+  >("idle");
+  const [stopwatchRecords, setStopwatchRecords] = useState<StopwatchRecord[]>(
+    []
+  );
   const [alarms, setAlarms] = useState<AlarmItem[]>([]);
   const [settings, setSettings] = useState<AppSettings>(defaultSettings);
+  const [activeAlarmId, setActiveAlarmId] = useState<string | null>(null);
 
   const stopwatchRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const stopwatchStartRef = useRef<number>(0);
   const stopwatchAccumulatedRef = useRef<number>(0);
+  const stopwatchStatusRef = useRef<"idle" | "running" | "paused">("idle");
 
-  const countdownRefs = useRef<Map<string, ReturnType<typeof setInterval>>>(new Map());
+  const countdownRefs = useRef<Map<string, ReturnType<typeof setInterval>>>(
+    new Map()
+  );
+
+  const soundRef = useRef<Audio.Sound | null>(null);
+  const alarmCheckRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const settingsRef = useRef<AppSettings>(defaultSettings);
+  const alarmsRef = useRef<AlarmItem[]>([]);
+  const activeAlarmIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+
+  useEffect(() => {
+    alarmsRef.current = alarms;
+  }, [alarms]);
+
+  useEffect(() => {
+    activeAlarmIdRef.current = activeAlarmId;
+  }, [activeAlarmId]);
+
+  useEffect(() => {
+    stopwatchStatusRef.current = stopwatchStatus;
+  }, [stopwatchStatus]);
 
   useEffect(() => {
     (async () => {
@@ -108,7 +163,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ]);
         if (ct) {
           const parsed: CountdownTimer[] = JSON.parse(ct);
-          setCountdownTimers(parsed.map(t => ({ ...t, status: t.status === "running" ? "paused" : t.status })));
+          setCountdownTimers(
+            parsed.map((t) => ({
+              ...t,
+              status: t.status === "running" ? "paused" : t.status,
+            }))
+          );
         }
         if (swr) setStopwatchRecords(JSON.parse(swr));
         if (al) setAlarms(JSON.parse(al));
@@ -118,52 +178,147 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    AsyncStorage.setItem(STORAGE_KEYS.countdownTimers, JSON.stringify(countdownTimers)).catch(() => {});
+    AsyncStorage.setItem(
+      STORAGE_KEYS.countdownTimers,
+      JSON.stringify(countdownTimers)
+    ).catch(() => {});
   }, [countdownTimers]);
 
   useEffect(() => {
-    AsyncStorage.setItem(STORAGE_KEYS.stopwatchRecords, JSON.stringify(stopwatchRecords)).catch(() => {});
+    AsyncStorage.setItem(
+      STORAGE_KEYS.stopwatchRecords,
+      JSON.stringify(stopwatchRecords)
+    ).catch(() => {});
   }, [stopwatchRecords]);
 
   useEffect(() => {
-    AsyncStorage.setItem(STORAGE_KEYS.alarms, JSON.stringify(alarms)).catch(() => {});
+    AsyncStorage.setItem(
+      STORAGE_KEYS.alarms,
+      JSON.stringify(alarms)
+    ).catch(() => {});
   }, [alarms]);
 
   useEffect(() => {
-    AsyncStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(settings)).catch(() => {});
+    AsyncStorage.setItem(
+      STORAGE_KEYS.settings,
+      JSON.stringify(settings)
+    ).catch(() => {});
   }, [settings]);
 
+  const playAlarmSound = useCallback(async () => {
+    try {
+      if (Platform.OS !== "web") {
+        await Audio.setAudioModeAsync({
+          allowsRecordingIOS: false,
+          playsInSilentModeIOS: true,
+          shouldDuckAndroid: false,
+          playThroughEarpieceAndroid: false,
+        });
+      }
+      if (soundRef.current) {
+        await soundRef.current.stopAsync();
+        await soundRef.current.unloadAsync();
+        soundRef.current = null;
+      }
+      const tone = settingsRef.current.alarmTone;
+      const url = ALARM_TONE_URLS[tone];
+      const { sound } = await Audio.Sound.createAsync(
+        { uri: url },
+        { isLooping: true, volume: settingsRef.current.volume }
+      );
+      soundRef.current = sound;
+      await sound.playAsync();
+
+      if (settingsRef.current.vibration && Platform.OS !== "web") {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      }
+    } catch {
+    }
+  }, []);
+
+  const stopAlarmSound = useCallback(async () => {
+    try {
+      if (soundRef.current) {
+        await soundRef.current.stopAsync();
+        await soundRef.current.unloadAsync();
+        soundRef.current = null;
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    alarmCheckRef.current = setInterval(() => {
+      if (activeAlarmIdRef.current) return;
+      const now = new Date();
+      const currentHour24 = now.getHours();
+      const currentMinute = now.getMinutes();
+
+      for (const alarm of alarmsRef.current) {
+        if (!alarm.enabled) continue;
+        let alarmHour24 = alarm.hour;
+        if (alarm.ampm === "AM") {
+          if (alarm.hour === 12) alarmHour24 = 0;
+        } else {
+          if (alarm.hour !== 12) alarmHour24 = alarm.hour + 12;
+        }
+        if (
+          alarmHour24 === currentHour24 &&
+          alarm.minute === currentMinute &&
+          now.getSeconds() < 5
+        ) {
+          setActiveAlarmId(alarm.id);
+          playAlarmSound();
+          break;
+        }
+      }
+    }, 3000);
+
+    return () => {
+      if (alarmCheckRef.current) clearInterval(alarmCheckRef.current);
+    };
+  }, [playAlarmSound]);
+
   const addCountdownTimer = useCallback((totalSeconds: number) => {
-    setCountdownTimers(prev => [
+    setCountdownTimers((prev) => [
       ...prev,
-      { id: genId(), totalSeconds, remainingSeconds: totalSeconds, status: "idle" },
+      {
+        id: genId(),
+        totalSeconds,
+        remainingSeconds: totalSeconds,
+        status: "idle",
+      },
     ]);
   }, []);
 
   const deleteCountdownTimer = useCallback((id: string) => {
-    countdownRefs.current.get(id) && clearInterval(countdownRefs.current.get(id)!);
+    const interval = countdownRefs.current.get(id);
+    if (interval) clearInterval(interval);
     countdownRefs.current.delete(id);
-    setCountdownTimers(prev => prev.filter(t => t.id !== id));
+    setCountdownTimers((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
   const startCountdown = useCallback((id: string) => {
     if (countdownRefs.current.has(id)) return;
     const interval = setInterval(() => {
-      setCountdownTimers(prev =>
-        prev.map(t => {
+      setCountdownTimers((prev) =>
+        prev.map((t) => {
           if (t.id !== id) return t;
           if (t.remainingSeconds <= 1) {
             clearInterval(interval);
             countdownRefs.current.delete(id);
             return { ...t, remainingSeconds: 0, status: "done" };
           }
-          return { ...t, remainingSeconds: t.remainingSeconds - 1, status: "running" };
+          return {
+            ...t,
+            remainingSeconds: t.remainingSeconds - 1,
+            status: "running",
+          };
         })
       );
     }, 1000);
     countdownRefs.current.set(id, interval);
-    setCountdownTimers(prev =>
-      prev.map(t => (t.id === id ? { ...t, status: "running" } : t))
+    setCountdownTimers((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, status: "running" } : t))
     );
   }, []);
 
@@ -173,8 +328,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       clearInterval(interval);
       countdownRefs.current.delete(id);
     }
-    setCountdownTimers(prev =>
-      prev.map(t => (t.id === id ? { ...t, status: "paused" } : t))
+    setCountdownTimers((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, status: "paused" } : t))
     );
   }, []);
 
@@ -184,18 +339,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       clearInterval(interval);
       countdownRefs.current.delete(id);
     }
-    setCountdownTimers(prev =>
-      prev.map(t => (t.id === id ? { ...t, remainingSeconds: t.totalSeconds, status: "idle" } : t))
+    setCountdownTimers((prev) =>
+      prev.map((t) =>
+        t.id === id
+          ? { ...t, remainingSeconds: t.totalSeconds, status: "idle" }
+          : t
+      )
     );
   }, []);
 
   const addTimeToCountdown = useCallback((id: string, seconds: number) => {
-    setCountdownTimers(prev =>
-      prev.map(t => {
+    setCountdownTimers((prev) =>
+      prev.map((t) => {
         if (t.id !== id) return t;
         const newRemaining = t.remainingSeconds + seconds;
         const newTotal = Math.max(t.totalSeconds, newRemaining);
-        return { ...t, remainingSeconds: newRemaining, totalSeconds: newTotal, status: t.status === "done" ? "paused" : t.status };
+        return {
+          ...t,
+          remainingSeconds: newRemaining,
+          totalSeconds: newTotal,
+          status: t.status === "done" ? "paused" : t.status,
+        };
       })
     );
   }, []);
@@ -204,7 +368,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     stopwatchStartRef.current = Date.now();
     setStopwatchStatus("running");
     stopwatchRef.current = setInterval(() => {
-      setStopwatchMs(stopwatchAccumulatedRef.current + (Date.now() - stopwatchStartRef.current));
+      setStopwatchMs(
+        stopwatchAccumulatedRef.current +
+          (Date.now() - stopwatchStartRef.current)
+      );
     }, 30);
   }, []);
 
@@ -213,7 +380,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       clearInterval(stopwatchRef.current);
       stopwatchRef.current = null;
     }
-    stopwatchAccumulatedRef.current += Date.now() - stopwatchStartRef.current;
+    stopwatchAccumulatedRef.current +=
+      Date.now() - stopwatchStartRef.current;
     setStopwatchStatus("paused");
   }, []);
 
@@ -222,37 +390,68 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       clearInterval(stopwatchRef.current);
       stopwatchRef.current = null;
     }
-    const finalMs = stopwatchAccumulatedRef.current + (stopwatchStatus === "running" ? Date.now() - stopwatchStartRef.current : 0);
+    const finalMs =
+      stopwatchAccumulatedRef.current +
+      (stopwatchStatusRef.current === "running"
+        ? Date.now() - stopwatchStartRef.current
+        : 0);
     if (finalMs > 100) {
-      const record: StopwatchRecord = { id: genId(), durationMs: finalMs, createdAt: Date.now() };
-      setStopwatchRecords(prev => [record, ...prev]);
+      const record: StopwatchRecord = {
+        id: genId(),
+        durationMs: finalMs,
+        createdAt: Date.now(),
+      };
+      setStopwatchRecords((prev) => [record, ...prev]);
     }
     stopwatchAccumulatedRef.current = 0;
     setStopwatchMs(0);
     setStopwatchStatus("idle");
-  }, [stopwatchStatus]);
+  }, []);
 
   const deleteStopwatchRecord = useCallback((id: string) => {
-    setStopwatchRecords(prev => prev.filter(r => r.id !== id));
+    setStopwatchRecords((prev) => prev.filter((r) => r.id !== id));
   }, []);
 
-  const addAlarm = useCallback((hour: number, minute: number, ampm: "AM" | "PM") => {
-    setAlarms(prev => [
-      ...prev,
-      { id: genId(), hour, minute, ampm, enabled: true },
-    ]);
-  }, []);
+  const startCountdownFromRecord = useCallback(
+    (record: StopwatchRecord) => {
+      const totalSeconds = Math.ceil(record.durationMs / 1000);
+      if (totalSeconds < 1) return;
+      addCountdownTimer(totalSeconds);
+    },
+    [addCountdownTimer]
+  );
+
+  const addAlarm = useCallback(
+    (hour: number, minute: number, ampm: "AM" | "PM") => {
+      setAlarms((prev) => [
+        ...prev,
+        { id: genId(), hour, minute, ampm, enabled: true },
+      ]);
+    },
+    []
+  );
 
   const deleteAlarm = useCallback((id: string) => {
-    setAlarms(prev => prev.filter(a => a.id !== id));
-  }, []);
+    setAlarms((prev) => prev.filter((a) => a.id !== id));
+    if (activeAlarmIdRef.current === id) {
+      setActiveAlarmId(null);
+      stopAlarmSound();
+    }
+  }, [stopAlarmSound]);
 
   const toggleAlarm = useCallback((id: string) => {
-    setAlarms(prev => prev.map(a => (a.id === id ? { ...a, enabled: !a.enabled } : a)));
+    setAlarms((prev) =>
+      prev.map((a) => (a.id === id ? { ...a, enabled: !a.enabled } : a))
+    );
   }, []);
 
+  const dismissAlarm = useCallback(() => {
+    setActiveAlarmId(null);
+    stopAlarmSound();
+  }, [stopAlarmSound]);
+
   const updateSettings = useCallback((s: Partial<AppSettings>) => {
-    setSettings(prev => ({ ...prev, ...s }));
+    setSettings((prev) => ({ ...prev, ...s }));
   }, []);
 
   return (
@@ -272,10 +471,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         resetStopwatch,
         stopwatchRecords,
         deleteStopwatchRecord,
+        startCountdownFromRecord,
         alarms,
         addAlarm,
         deleteAlarm,
         toggleAlarm,
+        activeAlarmId,
+        dismissAlarm,
         settings,
         updateSettings,
       }}

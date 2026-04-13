@@ -24,7 +24,7 @@ function formatMs(ms: number) {
 
 function RecordCard({ record, index }: { record: StopwatchRecord; index: number }) {
   const colors = useColors();
-  const { deleteStopwatchRecord } = useApp();
+  const { deleteStopwatchRecord, startCountdownFromRecord } = useApp();
   const { h, m, s, cs } = formatMs(record.durationMs);
 
   const date = new Date(record.createdAt);
@@ -57,6 +57,17 @@ function RecordCard({ record, index }: { record: StopwatchRecord; index: number 
             showMs
           />
         </View>
+        <TouchableOpacity
+          style={[styles.startBtn, { backgroundColor: colors.primary }]}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            startCountdownFromRecord(record);
+          }}
+          testID={`start-record-${record.id}`}
+        >
+          <Ionicons name="play" size={14} color="#fff" />
+          <Text style={styles.startBtnText}>Start</Text>
+        </TouchableOpacity>
       </View>
     </SwipeableCard>
   );
@@ -224,6 +235,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
   },
   recordIndex: {
     fontSize: 13,
@@ -236,7 +248,21 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   recordTimeDisplay: {
-    alignItems: "flex-end",
+    flex: 1,
+    alignItems: "center",
+  },
+  startBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+  },
+  startBtnText: {
+    color: "#fff",
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
   },
   empty: {
     alignItems: "center",

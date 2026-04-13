@@ -75,7 +75,10 @@ function TimerCard({ timer }: { timer: CountdownTimer }) {
             <View
               style={[
                 styles.progressFill,
-                { width: `${progress * 100}%` as any, backgroundColor: statusColor },
+                {
+                  width: `${Math.round(progress * 100)}%`,
+                  backgroundColor: statusColor,
+                },
               ]}
             />
           </View>

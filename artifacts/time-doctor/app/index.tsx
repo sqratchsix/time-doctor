@@ -5,7 +5,9 @@ import React, { useRef, useState } from "react";
 import {
   Animated,
   Dimensions,
-  PanResponder,
+  Modal,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   Platform,
   ScrollView,
   StyleSheet,
@@ -15,6 +17,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
+import { useApp } from "@/context/AppContext";
 import { CountdownScreen } from "@/components/CountdownScreen";
 import { StopwatchScreen } from "@/components/StopwatchScreen";
 import { AlarmScreen } from "@/components/AlarmScreen";
@@ -33,6 +36,9 @@ export default function HomeScreen() {
   const [activeTab, setActiveTab] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
   const indicatorX = useRef(new Animated.Value(0)).current;
+  const { activeAlarmId, alarms, dismissAlarm } = useApp();
+
+  const firingAlarm = alarms.find((a) => a.id === activeAlarmId) ?? null;
 
   const tabWidth = (SCREEN_WIDTH - 48) / TABS.length;
 
@@ -47,7 +53,7 @@ export default function HomeScreen() {
     }).start();
   };
 
-  const onScrollEnd = (e: any) => {
+  const onScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const page = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
     if (page !== activeTab) {
       setActiveTab(page);
@@ -143,6 +149,39 @@ export default function HomeScreen() {
           <AlarmScreen />
         </View>
       </ScrollView>
+
+      <Modal
+        visible={firingAlarm !== null}
+        transparent
+        animationType="fade"
+        testID="alarm-modal"
+      >
+        <View style={styles.alarmOverlay}>
+          <View style={[styles.alarmModalCard, { backgroundColor: colors.card, borderColor: colors.glassBorder }]}>
+            <View style={[styles.alarmIconCircle, { backgroundColor: colors.primary + "22" }]}>
+              <Ionicons name="alarm" size={48} color={colors.primary} />
+            </View>
+            <Text style={[styles.alarmModalTitle, { color: colors.foreground }]}>Alarm</Text>
+            {firingAlarm && (
+              <Text style={[styles.alarmModalTime, { color: colors.foreground }]}>
+                {String(firingAlarm.hour).padStart(2, "0")}:
+                {String(firingAlarm.minute).padStart(2, "0")}{" "}
+                {firingAlarm.ampm}
+              </Text>
+            )}
+            <TouchableOpacity
+              style={[styles.dismissBtn, { backgroundColor: colors.primary }]}
+              onPress={() => {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                dismissAlarm();
+              }}
+              testID="dismiss-alarm"
+            >
+              <Text style={styles.dismissBtnText}>Dismiss</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -215,5 +254,56 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 16,
     paddingBottom: Platform.OS === "web" ? 34 : 0,
+  },
+  alarmOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 32,
+  },
+  alarmModalCard: {
+    width: "100%",
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 32,
+    alignItems: "center",
+    gap: 12,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.3,
+    shadowRadius: 24,
+    elevation: 10,
+  },
+  alarmIconCircle: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
+  alarmModalTitle: {
+    fontSize: 22,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: -0.5,
+  },
+  alarmModalTime: {
+    fontSize: 48,
+    fontFamily: "Inter_700Bold",
+    fontVariant: ["tabular-nums"],
+    letterSpacing: -2,
+    marginVertical: 4,
+  },
+  dismissBtn: {
+    marginTop: 16,
+    paddingVertical: 16,
+    paddingHorizontal: 48,
+    borderRadius: 16,
+  },
+  dismissBtnText: {
+    color: "#fff",
+    fontSize: 18,
+    fontFamily: "Inter_700Bold",
   },
 });
