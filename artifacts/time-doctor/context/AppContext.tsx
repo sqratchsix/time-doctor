@@ -130,6 +130,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const settingsRef = useRef<AppSettings>(defaultSettings);
   const alarmsRef = useRef<AlarmItem[]>([]);
   const activeAlarmIdRef = useRef<string | null>(null);
+  const lastFiredKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     settingsRef.current = settings;
@@ -259,8 +260,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (
           alarmHour24 === currentHour24 &&
           alarm.minute === currentMinute &&
-          now.getSeconds() < 5
+          now.getSeconds() < 30
         ) {
+          const fireKey = `${alarm.id}:${currentHour24}:${currentMinute}`;
+          if (lastFiredKeyRef.current === fireKey) break;
+          lastFiredKeyRef.current = fireKey;
           setActiveAlarmId(alarm.id);
           playAlarmSound();
           break;
