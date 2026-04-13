@@ -2,6 +2,7 @@ import * as Haptics from "expo-haptics";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import {
+  Alert,
   FlatList,
   StyleSheet,
   Switch,
@@ -93,11 +94,30 @@ function AlarmCard({ alarm }: { alarm: AlarmItem }) {
 
 export function AlarmScreen() {
   const colors = useColors();
-  const { alarms, addAlarm } = useApp();
+  const { alarms, addAlarm, clearAllAlarms } = useApp();
 
   const [hIdx, setHIdx] = useState(6);
   const [mIdx, setMIdx] = useState(0);
   const [ampmIdx, setAmpmIdx] = useState(0);
+
+  const handleClearAll = () => {
+    if (alarms.length === 0) return;
+    Alert.alert(
+      "Delete All Alarms",
+      "This will remove all alarms. Continue?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete All",
+          style: "destructive",
+          onPress: () => {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+            clearAllAlarms();
+          },
+        },
+      ]
+    );
+  };
 
   const handleAdd = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -111,6 +131,11 @@ export function AlarmScreen() {
     <View style={styles.container}>
       <GlassCard style={styles.pickerCard} noPadding>
         <View style={styles.pickerInner}>
+          {alarms.length > 0 && (
+            <TouchableOpacity style={styles.clearAllBtn} onPress={handleClearAll} testID="clear-all-alarms">
+              <Ionicons name="trash-outline" size={16} color="rgba(255,255,255,0.75)" />
+            </TouchableOpacity>
+          )}
           <View style={styles.pickerRow}>
             <ScrollPicker
               values={HOURS_12}
@@ -184,6 +209,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 12,
+  },
+  clearAllBtn: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    padding: 6,
+    zIndex: 10,
   },
   pickerRow: {
     flexDirection: "row",

@@ -58,6 +58,7 @@ type AppContextType = {
   countdownTimers: CountdownTimer[];
   addCountdownTimer: (totalSeconds: number) => void;
   deleteCountdownTimer: (id: string) => void;
+  clearAllCountdownTimers: () => void;
   startCountdown: (id: string) => void;
   pauseCountdown: (id: string) => void;
   resetCountdown: (id: string) => void;
@@ -70,11 +71,13 @@ type AppContextType = {
   resetStopwatch: () => void;
   stopwatchRecords: StopwatchRecord[];
   deleteStopwatchRecord: (id: string) => void;
+  clearAllStopwatchRecords: () => void;
   startCountdownFromRecord: (record: StopwatchRecord) => void;
 
   alarms: AlarmItem[];
   addAlarm: (hour: number, minute: number, ampm: "AM" | "PM") => void;
   deleteAlarm: (id: string) => void;
+  clearAllAlarms: () => void;
   toggleAlarm: (id: string) => void;
   activeAlarmId: string | null;
   dismissAlarm: () => void;
@@ -308,6 +311,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCountdownTimers((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  const clearAllCountdownTimers = useCallback(() => {
+    countdownRefs.current.forEach((interval) => clearInterval(interval));
+    countdownRefs.current.clear();
+    setCountdownTimers([]);
+  }, []);
+
   const startCountdown = useCallback((id: string) => {
     if (countdownRefs.current.has(id)) return;
     const interval = setInterval(() => {
@@ -432,6 +441,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setStopwatchRecords((prev) => prev.filter((r) => r.id !== id));
   }, []);
 
+  const clearAllStopwatchRecords = useCallback(() => {
+    setStopwatchRecords([]);
+  }, []);
+
   const startCountdownFromRecord = useCallback(
     (record: StopwatchRecord) => {
       const totalSeconds = Math.ceil(record.durationMs / 1000);
@@ -483,6 +496,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [stopAlarmSound]);
 
+  const clearAllAlarms = useCallback(() => {
+    setAlarms([]);
+    setActiveAlarmId(null);
+    stopAlarmSound();
+  }, [stopAlarmSound]);
+
   const toggleAlarm = useCallback((id: string) => {
     setAlarms((prev) =>
       prev.map((a) => (a.id === id ? { ...a, enabled: !a.enabled } : a))
@@ -504,6 +523,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         countdownTimers,
         addCountdownTimer,
         deleteCountdownTimer,
+        clearAllCountdownTimers,
         startCountdown,
         pauseCountdown,
         resetCountdown,
@@ -515,10 +535,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         resetStopwatch,
         stopwatchRecords,
         deleteStopwatchRecord,
+        clearAllStopwatchRecords,
         startCountdownFromRecord,
         alarms,
         addAlarm,
         deleteAlarm,
+        clearAllAlarms,
         toggleAlarm,
         activeAlarmId,
         dismissAlarm,

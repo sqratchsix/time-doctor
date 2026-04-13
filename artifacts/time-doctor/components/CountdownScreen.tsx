@@ -2,6 +2,7 @@ import * as Haptics from "expo-haptics";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import {
+  Alert,
   FlatList,
   StyleSheet,
   Text,
@@ -108,10 +109,29 @@ function TimerCard({ timer }: { timer: CountdownTimer }) {
 
 export function CountdownScreen() {
   const colors = useColors();
-  const { countdownTimers, addCountdownTimer } = useApp();
+  const { countdownTimers, addCountdownTimer, clearAllCountdownTimers } = useApp();
   const [hIdx, setHIdx] = useState(0);
   const [mIdx, setMIdx] = useState(5);
   const [sIdx, setSIdx] = useState(0);
+
+  const handleClearAll = () => {
+    if (countdownTimers.length === 0) return;
+    Alert.alert(
+      "Delete All Timers",
+      "This will remove all countdown timers. Continue?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete All",
+          style: "destructive",
+          onPress: () => {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+            clearAllCountdownTimers();
+          },
+        },
+      ]
+    );
+  };
 
   const handleAdd = () => {
     const total = hIdx * 3600 + mIdx * 60 + sIdx;
@@ -124,6 +144,11 @@ export function CountdownScreen() {
     <View style={styles.container}>
       <GlassCard style={styles.pickerCard} noPadding>
         <View style={styles.pickerInner}>
+          {countdownTimers.length > 0 && (
+            <TouchableOpacity style={styles.clearAllBtn} onPress={handleClearAll} testID="clear-all-timers">
+              <Ionicons name="trash-outline" size={16} color="rgba(255,255,255,0.75)" />
+            </TouchableOpacity>
+          )}
           <View style={styles.pickerRow}>
             <ScrollPicker
               values={HOURS}
@@ -200,6 +225,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 12,
+  },
+  clearAllBtn: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    padding: 6,
+    zIndex: 10,
   },
   pickerRow: {
     flexDirection: "row",

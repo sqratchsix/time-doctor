@@ -2,6 +2,7 @@ import * as Haptics from "expo-haptics";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import {
+  Alert,
   FlatList,
   StyleSheet,
   Text,
@@ -127,11 +128,31 @@ export function StopwatchScreen() {
     pauseStopwatch,
     resetStopwatch,
     stopwatchRecords,
+    clearAllStopwatchRecords,
   } = useApp();
 
   const { h, m, s, cs } = formatMs(stopwatchMs);
   const isRunning = stopwatchStatus === "running";
   const isIdle = stopwatchStatus === "idle";
+
+  const handleClearAll = () => {
+    if (stopwatchRecords.length === 0) return;
+    Alert.alert(
+      "Delete All Records",
+      "This will remove all stopwatch records. Continue?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete All",
+          style: "destructive",
+          onPress: () => {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+            clearAllStopwatchRecords();
+          },
+        },
+      ]
+    );
+  };
 
   const handleStartPause = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -148,6 +169,11 @@ export function StopwatchScreen() {
     <View style={styles.container}>
       <GlassCard style={styles.mainCard} noPadding>
         <View style={styles.pickerInner}>
+          {stopwatchRecords.length > 0 && (
+            <TouchableOpacity style={styles.clearAllBtn} onPress={handleClearAll} testID="clear-all-records">
+              <Ionicons name="trash-outline" size={16} color="rgba(255,255,255,0.75)" />
+            </TouchableOpacity>
+          )}
           <View style={styles.pickerRow}>
             <PickerDisplay value={h} />
             <Text style={[styles.colon, { color: colors.mutedForeground }]}>:</Text>
@@ -222,6 +248,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 12,
+  },
+  clearAllBtn: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    padding: 6,
+    zIndex: 10,
   },
   pickerRow: {
     flexDirection: "row",
