@@ -28,9 +28,9 @@ export function TimeDisplay({
   const colors = useColors();
   const displayColor = color ?? colors.timeDisplay;
 
-  const fontSize = size === "large" ? 56 : size === "medium" ? 40 : 28;
-  const colonSize = size === "large" ? 48 : size === "medium" ? 34 : 24;
-  const msSize = size === "large" ? 32 : size === "medium" ? 22 : 18;
+  const fontSize = size === "large" ? 46 : size === "medium" ? 32 : 22;
+  const colonSize = size === "large" ? 40 : size === "medium" ? 28 : 19;
+  const msSize = size === "large" ? 26 : size === "medium" ? 18 : 14;
 
   const h = String(hours).padStart(2, "0");
   const m = String(minutes).padStart(2, "0");

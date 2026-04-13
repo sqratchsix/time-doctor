@@ -47,20 +47,6 @@ function TimerCard({ timer }: { timer: CountdownTimer }) {
         icon: <Ionicons name="trash-outline" size={18} color="#fff" />,
         onPress: () => deleteCountdownTimer(timer.id),
       }}
-      leftActions={[
-        {
-          label: "+30s",
-          color: colors.swipeAdd,
-          icon: <Ionicons name="add" size={16} color="#fff" />,
-          onPress: () => addTimeToCountdown(timer.id, 30),
-        },
-        {
-          label: "+1m",
-          color: colors.primary,
-          icon: <Ionicons name="add" size={16} color="#fff" />,
-          onPress: () => addTimeToCountdown(timer.id, 60),
-        },
-      ]}
     >
       <View style={styles.cardContent}>
         <View style={styles.progressTrack}>
