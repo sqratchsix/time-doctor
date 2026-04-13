@@ -1,0 +1,219 @@
+import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import React, { useRef, useState } from "react";
+import {
+  Animated,
+  Dimensions,
+  PanResponder,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useColors } from "@/hooks/useColors";
+import { CountdownScreen } from "@/components/CountdownScreen";
+import { StopwatchScreen } from "@/components/StopwatchScreen";
+import { AlarmScreen } from "@/components/AlarmScreen";
+
+const TABS = [
+  { key: "countdown", label: "Countdown", icon: "timer-outline" as const },
+  { key: "stopwatch", label: "Stopwatch", icon: "stopwatch-outline" as const },
+  { key: "alarm", label: "Alarm", icon: "alarm-outline" as const },
+];
+
+const { width: SCREEN_WIDTH } = Dimensions.get("window");
+
+export default function HomeScreen() {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const [activeTab, setActiveTab] = useState(0);
+  const scrollRef = useRef<ScrollView>(null);
+  const indicatorX = useRef(new Animated.Value(0)).current;
+
+  const tabWidth = (SCREEN_WIDTH - 48) / TABS.length;
+
+  const goToTab = (index: number, animated = true) => {
+    setActiveTab(index);
+    scrollRef.current?.scrollTo({ x: index * SCREEN_WIDTH, animated });
+    Animated.spring(indicatorX, {
+      toValue: index * tabWidth,
+      useNativeDriver: true,
+      tension: 100,
+      friction: 15,
+    }).start();
+  };
+
+  const onScrollEnd = (e: any) => {
+    const page = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+    if (page !== activeTab) {
+      setActiveTab(page);
+      Animated.spring(indicatorX, {
+        toValue: page * tabWidth,
+        useNativeDriver: true,
+        tension: 100,
+        friction: 15,
+      }).start();
+    }
+  };
+
+  const topPad = Platform.OS === "web" ? 67 : insets.top;
+
+  return (
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <View style={[styles.header, { paddingTop: topPad, backgroundColor: colors.headerBackground }]}>
+        <Text style={[styles.appTitle, { color: colors.foreground }]}>Time Doctor</Text>
+        <TouchableOpacity
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.push("/settings");
+          }}
+          style={styles.settingsBtn}
+          testID="settings-btn"
+        >
+          <Ionicons name="settings-outline" size={22} color={colors.foreground} />
+        </TouchableOpacity>
+      </View>
+
+      <View style={[styles.tabBar, { backgroundColor: colors.headerBackground, borderBottomColor: colors.border }]}>
+        <View style={[styles.tabInner, { backgroundColor: colors.muted, borderRadius: 14 }]}>
+          <Animated.View
+            style={[
+              styles.tabIndicator,
+              {
+                width: tabWidth - 8,
+                backgroundColor: colors.card,
+                borderColor: colors.glassBorder,
+                transform: [{ translateX: Animated.add(indicatorX, new Animated.Value(4)) }],
+              },
+            ]}
+          />
+          {TABS.map((tab, i) => (
+            <TouchableOpacity
+              key={tab.key}
+              style={[styles.tabItem, { width: tabWidth }]}
+              onPress={() => {
+                Haptics.selectionAsync();
+                goToTab(i);
+              }}
+              testID={`tab-${tab.key}`}
+            >
+              <Ionicons
+                name={tab.icon}
+                size={16}
+                color={activeTab === i ? colors.primary : colors.mutedForeground}
+              />
+              <Text
+                style={[
+                  styles.tabLabel,
+                  {
+                    color: activeTab === i ? colors.primary : colors.mutedForeground,
+                    fontFamily: activeTab === i ? "Inter_700Bold" : "Inter_400Regular",
+                  },
+                ]}
+              >
+                {tab.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={onScrollEnd}
+        scrollEventThrottle={16}
+        style={styles.pager}
+        contentContainerStyle={{ width: SCREEN_WIDTH * TABS.length }}
+        bounces={false}
+      >
+        <View style={styles.page}>
+          <CountdownScreen />
+        </View>
+        <View style={styles.page}>
+          <StopwatchScreen />
+        </View>
+        <View style={styles.page}>
+          <AlarmScreen />
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 24,
+    paddingBottom: 16,
+  },
+  appTitle: {
+    fontSize: 28,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: -0.8,
+  },
+  settingsBtn: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 20,
+  },
+  tabBar: {
+    paddingHorizontal: 24,
+    paddingBottom: 12,
+    paddingTop: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  tabInner: {
+    flexDirection: "row",
+    padding: 4,
+    position: "relative",
+  },
+  tabIndicator: {
+    position: "absolute",
+    top: 4,
+    bottom: 4,
+    borderRadius: 10,
+    borderWidth: 1,
+    zIndex: 0,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  tabItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    paddingVertical: 10,
+    zIndex: 1,
+  },
+  tabLabel: {
+    fontSize: 13,
+    letterSpacing: 0.1,
+  },
+  pager: {
+    flex: 1,
+  },
+  page: {
+    width: SCREEN_WIDTH,
+    flex: 1,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: Platform.OS === "web" ? 34 : 0,
+  },
+});

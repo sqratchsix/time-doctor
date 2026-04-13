@@ -16,6 +16,23 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
 
+## Artifacts
+
+### Time Doctor (`artifacts/time-doctor`)
+- **Type**: Expo (React Native) mobile app
+- **Preview path**: `/` (root)
+- **Stack**: Expo Router, React Native, AsyncStorage, react-native-gesture-handler, react-native-reanimated, expo-blur, @expo-google-fonts/inter, @react-native-community/slider
+- **Features**:
+  - Swipeable main frame (Countdown, Stopwatch, Alarm tabs)
+  - Countdown Timer: scroll-wheel time picker, multiple timers with swipe gestures (+30s, +1m, delete)
+  - Stopwatch: HH:MM:SS.cs display, saves history cards on reset
+  - Alarm: 12-hour time picker, toggle on/off, swipe to delete
+  - Settings screen: alarm tone picker, volume slider, vibration toggle
+  - Dark/light mode via system preference
+  - Liquid-glass/frosted-glass card aesthetic
+  - Inter font with tabular numerals
+  - All state persisted with AsyncStorage
+
 ## Key Commands
 
 - `pnpm run typecheck` — full typecheck across all packages
