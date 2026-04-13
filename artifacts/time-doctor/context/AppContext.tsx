@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Audio } from "expo-av";
+import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
+import type { AudioPlayer } from "expo-audio";
 import * as Haptics from "expo-haptics";
 import React, {
   createContext,
@@ -140,7 +141,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     new Map()
   );
 
-  const soundRef = useRef<Audio.Sound | null>(null);
+  const soundRef = useRef<AudioPlayer | null>(null);
   const alarmCheckRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const settingsRef = useRef<AppSettings>(defaultSettings);
   const alarmsRef = useRef<AlarmItem[]>([]);
@@ -219,28 +220,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const playAlarmSound = useCallback(async () => {
     try {
       if (Platform.OS !== "web") {
-        await Audio.setAudioModeAsync({
-          allowsRecordingIOS: false,
-          playsInSilentModeIOS: true,
+        await setAudioModeAsync({
+          playsInSilentMode: true,
           staysActiveInBackground: true,
-          shouldDuckAndroid: false,
-          playThroughEarpieceAndroid: false,
         });
       }
       if (soundRef.current) {
-        try { await soundRef.current.stopAsync(); } catch {}
-        try { await soundRef.current.unloadAsync(); } catch {}
+        try { soundRef.current.pause(); } catch {}
+        try { soundRef.current.remove(); } catch {}
         soundRef.current = null;
       }
       const tone = settingsRef.current.alarmTone;
       const asset = ALARM_TONE_ASSETS[tone];
-      const { sound } = await Audio.Sound.createAsync(
-        asset,
-        { isLooping: true, volume: 1.0 }
-      );
-      soundRef.current = sound;
-      await sound.setVolumeAsync(settingsRef.current.volume);
-      await sound.playAsync();
+      const player = createAudioPlayer(asset);
+      player.loop = true;
+      player.volume = settingsRef.current.volume;
+      soundRef.current = player;
+      player.play();
 
       if (settingsRef.current.vibration && Platform.OS !== "web") {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
@@ -252,8 +248,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const stopAlarmSound = useCallback(async () => {
     try {
       if (soundRef.current) {
-        await soundRef.current.stopAsync();
-        await soundRef.current.unloadAsync();
+        soundRef.current.pause();
+        soundRef.current.remove();
         soundRef.current = null;
       }
     } catch {}

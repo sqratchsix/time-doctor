@@ -14,7 +14,8 @@ import {
 import { ScrollView } from "react-native-gesture-handler";
 import Slider from "@react-native-community/slider";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Audio } from "expo-av";
+import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
+import type { AudioPlayer } from "expo-audio";
 import { useColors } from "@/hooks/useColors";
 import { useApp, AlarmTone, BackgroundImageId, ALARM_TONE_ASSETS } from "@/context/AppContext";
 import { GlassCard } from "@/components/GlassCard";
@@ -41,13 +42,13 @@ export default function SettingsScreen() {
 
   const [positionCollapsed, setPositionCollapsed] = useState(true);
   const [previewingTone, setPreviewingTone] = useState<AlarmTone | null>(null);
-  const previewSoundRef = useRef<Audio.Sound | null>(null);
+  const previewSoundRef = useRef<AudioPlayer | null>(null);
 
-  const stopPreview = useCallback(async () => {
+  const stopPreview = useCallback(() => {
     try {
       if (previewSoundRef.current) {
-        await previewSoundRef.current.stopAsync();
-        await previewSoundRef.current.unloadAsync();
+        previewSoundRef.current.pause();
+        previewSoundRef.current.remove();
         previewSoundRef.current = null;
       }
     } catch {}
@@ -58,42 +59,38 @@ export default function SettingsScreen() {
     Haptics.selectionAsync();
     updateSettings({ alarmTone: tone });
     if (previewingTone === tone) {
-      await stopPreview();
+      stopPreview();
       return;
     }
     try {
       if (previewSoundRef.current) {
-        await previewSoundRef.current.stopAsync();
-        await previewSoundRef.current.unloadAsync();
+        try { previewSoundRef.current.pause(); } catch {}
+        try { previewSoundRef.current.remove(); } catch {}
         previewSoundRef.current = null;
       }
       if (Platform.OS !== "web") {
-        await Audio.setAudioModeAsync({
-          allowsRecordingIOS: false,
-          playsInSilentModeIOS: true,
+        await setAudioModeAsync({
+          playsInSilentMode: true,
           staysActiveInBackground: false,
-          shouldDuckAndroid: false,
-          playThroughEarpieceAndroid: false,
         });
       }
-      const { sound } = await Audio.Sound.createAsync(
-        ALARM_TONE_ASSETS[tone],
-        { isLooping: true, volume: 1.0 }
-      );
-      previewSoundRef.current = sound;
-      await sound.setVolumeAsync(settings.volume);
-      await sound.playAsync();
+      const player = createAudioPlayer(ALARM_TONE_ASSETS[tone]);
+      player.loop = true;
+      player.volume = settings.volume;
+      previewSoundRef.current = player;
+      player.play();
       setPreviewingTone(tone);
     } catch {}
   }, [previewingTone, settings.volume, stopPreview, updateSettings]);
 
   useEffect(() => {
     return () => {
-      if (previewSoundRef.current) {
-        previewSoundRef.current.stopAsync().then(() => {
-          previewSoundRef.current?.unloadAsync();
-        }).catch(() => {});
-      }
+      try {
+        if (previewSoundRef.current) {
+          previewSoundRef.current.pause();
+          previewSoundRef.current.remove();
+        }
+      } catch {}
     };
   }, []);
 
