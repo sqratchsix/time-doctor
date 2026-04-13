@@ -1,5 +1,13 @@
 import React from "react";
-import { Image, ImageSourcePropType, StyleSheet, View } from "react-native";
+import {
+  Dimensions,
+  Image,
+  ImageSourcePropType,
+  StyleSheet,
+  View,
+} from "react-native";
+
+const SCREEN = Dimensions.get("window");
 
 type Props = {
   source: ImageSourcePropType;
@@ -7,23 +15,40 @@ type Props = {
   scale: number;
   offsetX: number;
   offsetY: number;
+  imgWidth: number;
+  imgHeight: number;
 };
 
-export function BackgroundImage({ source, shade, scale, offsetX, offsetY }: Props) {
+export function BackgroundImage({
+  source,
+  shade,
+  scale,
+  offsetX,
+  offsetY,
+  imgWidth,
+  imgHeight,
+}: Props) {
+  const imgAspect = imgWidth && imgHeight ? imgWidth / imgHeight : 1;
+  const scrAspect = SCREEN.width / SCREEN.height;
+  const coverW =
+    imgAspect > scrAspect ? SCREEN.height * imgAspect : SCREEN.width;
+  const coverH =
+    imgAspect > scrAspect ? SCREEN.height : SCREEN.width / imgAspect;
+
+  const w = coverW * scale;
+  const h = coverH * scale;
+
   return (
     <View style={[StyleSheet.absoluteFill, styles.container]} pointerEvents="none">
       <Image
         source={source}
-        style={[
-          StyleSheet.absoluteFill,
-          {
-            transform: [
-              { translateX: offsetX },
-              { translateY: offsetY },
-              { scale },
-            ],
-          },
-        ]}
+        style={{
+          position: "absolute",
+          width: w,
+          height: h,
+          left: (SCREEN.width - w) / 2 + offsetX,
+          top: (SCREEN.height - h) / 2 + offsetY,
+        }}
         resizeMode="cover"
       />
       <View

@@ -295,6 +295,8 @@ export default function HomeScreen() {
           scale={settings.backgroundScale}
           offsetX={settings.backgroundOffsetX}
           offsetY={settings.backgroundOffsetY}
+          imgWidth={bg.width}
+          imgHeight={bg.height}
         />
         {content}
       </View>

@@ -56,6 +56,8 @@ export default function SettingsScreen() {
           scale={settings.backgroundScale}
           offsetX={settings.backgroundOffsetX}
           offsetY={settings.backgroundOffsetY}
+          imgWidth={bg.width}
+          imgHeight={bg.height}
         />
       )}
 

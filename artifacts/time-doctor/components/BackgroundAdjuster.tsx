@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Dimensions,
-  Image as RNImage,
-  ImageSourcePropType,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -27,51 +25,26 @@ const SCREEN = Dimensions.get("window");
 const MIN_SCALE = 1.0;
 const MAX_SCALE = 4.0;
 
-/**
- * Computes half the image's display width / height when shown with resizeMode="cover"
- * on the full screen. These values drive the pan clamp — at scale `s` the image
- * extends `maxBase * s` from its center, so the maximum safe translation before
- * an edge is exposed is `maxBase * s − halfScreenDim`.
- */
-function getCoverHalfDims(source: ImageSourcePropType | null): { halfW: number; halfH: number } {
-  if (!source) return { halfW: SCREEN.width / 2, halfH: SCREEN.height / 2 };
-  const asset = RNImage.resolveAssetSource(source as number);
-  if (!asset?.width || !asset?.height) {
-    return { halfW: SCREEN.width / 2, halfH: SCREEN.height / 2 };
-  }
-  const imageAspect = asset.width / asset.height;
+function getCoverHalfDims(imgW: number, imgH: number): { halfW: number; halfH: number } {
+  if (!imgW || !imgH) return { halfW: SCREEN.width / 2, halfH: SCREEN.height / 2 };
+  const imageAspect = imgW / imgH;
   const screenAspect = SCREEN.width / SCREEN.height;
   let coverW: number;
   let coverH: number;
   if (imageAspect > screenAspect) {
-    // Landscape image → fill by height
     coverH = SCREEN.height;
     coverW = SCREEN.height * imageAspect;
   } else {
-    // Portrait / square image → fill by width
     coverW = SCREEN.width;
     coverH = SCREEN.width / imageAspect;
   }
   return { halfW: coverW / 2, halfH: coverH / 2 };
 }
 
-/**
- * Clamp a translation value so that the image edge never passes the container edge.
- *
- * maxBase   — half the image's natural cover-mode display size (e.g. halfW or halfH)
- * s         — current scale multiplier
- * halfDim   — half the container size in the same axis (SCREEN.width/2 or height/2)
- *
- * derivation:
- *   image spans [center + tx - maxBase*s, center + tx + maxBase*s]
- *   container spans [0, 2*halfDim]
- *   require left edge ≤ 0  →  tx ≤ maxBase*s − halfDim
- *   require right edge ≥ 2*halfDim  →  tx ≥ −(maxBase*s − halfDim)
- */
 function clampOffset(val: number, s: number, maxBase: number, halfDim: number): number {
   "worklet";
   const maxOff = maxBase * s - halfDim;
-  if (maxOff <= 0) return 0; // image is smaller than container in this axis
+  if (maxOff <= 0) return 0;
   return Math.max(-maxOff, Math.min(maxOff, val));
 }
 
@@ -86,6 +59,8 @@ export function BackgroundAdjuster({ collapsed }: Props) {
 
   const [previewWidth, setPreviewWidth] = useState(0);
 
+  const previewWidthSV = useSharedValue(0);
+  const previewHeightSV = useSharedValue(200);
   const ratioSV = useSharedValue(1);
   const previewHeight = previewWidth > 0
     ? previewWidth * (SCREEN.height / SCREEN.width)
@@ -98,24 +73,25 @@ export function BackgroundAdjuster({ collapsed }: Props) {
   const baseOffsetX = useSharedValue(settings.backgroundOffsetX);
   const baseOffsetY = useSharedValue(settings.backgroundOffsetY);
 
-  // Shared values for the clamp formula — updated when the image changes
   const halfCoverW = useSharedValue(SCREEN.width / 2);
   const halfCoverH = useSharedValue(SCREEN.height / 2);
 
-  // Compute cover dimensions from image metadata
-  const applyImageDims = useCallback((src: ImageSourcePropType | null) => {
-    const { halfW, halfH } = getCoverHalfDims(src);
+  const applyImageDims = useCallback((w: number, h: number) => {
+    const { halfW, halfH } = getCoverHalfDims(w, h);
     halfCoverW.value = halfW;
     halfCoverH.value = halfH;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    applyImageDims(bg.source as ImageSourcePropType | null);
+    applyImageDims(bg.width, bg.height);
   }, [settings.backgroundImage]);
 
   useEffect(() => {
     if (previewWidth > 0) {
-      ratioSV.value = previewWidth / SCREEN.width;
+      const r = previewWidth / SCREEN.width;
+      ratioSV.value = r;
+      previewWidthSV.value = previewWidth;
+      previewHeightSV.value = previewWidth * (SCREEN.height / SCREEN.width);
     }
   }, [previewWidth]);
 
@@ -176,13 +152,23 @@ export function BackgroundAdjuster({ collapsed }: Props) {
 
   const composed = Gesture.Simultaneous(pinch, pan);
 
-  const imageStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: offsetX.value * ratioSV.value },
-      { translateY: offsetY.value * ratioSV.value },
-      { scale: scale.value },
-    ],
-  }));
+  const imageStyle = useAnimatedStyle(() => {
+    const r = ratioSV.value;
+    const s = scale.value;
+    const cw = halfCoverW.value * 2;
+    const ch = halfCoverH.value * 2;
+    const imgW = cw * s * r;
+    const imgH = ch * s * r;
+    const pw = previewWidthSV.value;
+    const ph = previewHeightSV.value;
+    return {
+      position: "absolute" as const,
+      width: imgW,
+      height: imgH,
+      left: (pw - imgW) / 2 + offsetX.value * r,
+      top: (ph - imgH) / 2 + offsetY.value * r,
+    };
+  });
 
   const collapseAnim = useSharedValue(collapsed ? 0 : 1);
 
@@ -223,7 +209,7 @@ export function BackgroundAdjuster({ collapsed }: Props) {
           >
             <Animated.Image
               source={bg.source}
-              style={[StyleSheet.absoluteFill, imageStyle]}
+              style={imageStyle}
               resizeMode="cover"
             />
             <View

@@ -5,6 +5,8 @@ type BackgroundOption = {
   id: BackgroundImageId;
   label: string;
   source: ImageSourcePropType | null;
+  width: number;
+  height: number;
 };
 
 export const BACKGROUNDS: BackgroundOption[] = [
@@ -12,11 +14,15 @@ export const BACKGROUNDS: BackgroundOption[] = [
     id: "none",
     label: "None",
     source: null,
+    width: 0,
+    height: 0,
   },
   {
     id: "bg1",
     label: "Time Dreamer",
     source: require("../assets/images/bg1.png") as ImageSourcePropType,
+    width: 1024,
+    height: 1024,
   },
 ];
 
