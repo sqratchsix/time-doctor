@@ -88,7 +88,7 @@ export function StopwatchScreen() {
   const isRunning = stopwatchStatus === "running";
   const isIdle = stopwatchStatus === "idle";
 
-  const handleStartStop = () => {
+  const handleStartPause = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     if (isRunning) {
       pauseStopwatch();
@@ -133,18 +133,23 @@ export function StopwatchScreen() {
             <TouchableOpacity
               style={[
                 styles.mainBtn,
-                { backgroundColor: isRunning ? colors.destructive : colors.primary },
+                { backgroundColor: isRunning ? colors.secondary : colors.primary },
               ]}
-              onPress={handleStartStop}
-              testID="stopwatch-start-stop"
+              onPress={handleStartPause}
+              testID="stopwatch-start-pause"
             >
               <Ionicons
-                name={isRunning ? "stop" : "play"}
+                name={isRunning ? "pause" : "play"}
                 size={24}
-                color="#fff"
+                color={isRunning ? colors.foreground : "#fff"}
               />
-              <Text style={[styles.mainBtnText, { color: "#fff" }]}>
-                {isRunning ? "Stop" : "Start"}
+              <Text
+                style={[
+                  styles.mainBtnText,
+                  { color: isRunning ? colors.foreground : "#fff" },
+                ]}
+              >
+                {isRunning ? "Pause" : "Start"}
               </Text>
             </TouchableOpacity>
           </View>

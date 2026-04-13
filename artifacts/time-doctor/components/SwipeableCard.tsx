@@ -1,15 +1,15 @@
 import * as Haptics from "expo-haptics";
-import React, { useRef } from "react";
+import React, { useCallback } from "react";
+import { StyleSheet, Text, TouchableOpacity, View, ViewStyle } from "react-native";
 import {
-  Animated,
-  Platform,
-  PanResponder,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-  ViewStyle,
-} from "react-native";
+  Gesture,
+  GestureDetector,
+} from "react-native-gesture-handler";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
 import { useColors } from "@/hooks/useColors";
 
 type ActionButton = {
@@ -27,105 +27,98 @@ type Props = {
 };
 
 const ACTION_WIDTH = 70;
-const THRESHOLD = 60;
+const THRESHOLD = 50;
 
 export function SwipeableCard({ children, rightAction, leftActions, style }: Props) {
   const colors = useColors();
-  const translateX = useRef(new Animated.Value(0)).current;
-  const swipeRef = useRef<"none" | "left" | "right">("none");
+  const translateX = useSharedValue(0);
 
-  const rightPanelWidth = rightAction ? ACTION_WIDTH : 0;
-  const leftPanelWidth = leftActions ? leftActions.length * ACTION_WIDTH : 0;
+  const rightPanelWidth = leftActions ? leftActions.length * ACTION_WIDTH : 0;
+  const leftPanelWidth = rightAction ? ACTION_WIDTH : 0;
 
-  const panResponder = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) =>
-        Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
-      onPanResponderGrant: () => {
-        translateX.extractOffset();
-      },
-      onPanResponderMove: (_, g) => {
-        if (g.dx < 0 && rightPanelWidth > 0) {
-          swipeRef.current = "left";
-          translateX.setValue(Math.max(g.dx, -rightPanelWidth - 20));
-        } else if (g.dx > 0 && leftPanelWidth > 0) {
-          swipeRef.current = "right";
-          translateX.setValue(Math.min(g.dx, leftPanelWidth + 20));
-        }
-      },
-      onPanResponderRelease: (_, g) => {
-        translateX.flattenOffset();
-        const dx = g.dx;
-        const vx = g.vx;
+  const resetPosition = useCallback(() => {
+    translateX.value = withSpring(0, { damping: 18, stiffness: 200 });
+  }, [translateX]);
 
-        if (swipeRef.current === "left" && rightPanelWidth > 0) {
-          if (dx < -THRESHOLD || vx < -0.5) {
-            Animated.spring(translateX, {
-              toValue: -rightPanelWidth,
-              useNativeDriver: true,
-              tension: 80,
-              friction: 12,
-            }).start();
-          } else {
-            Animated.spring(translateX, {
-              toValue: 0,
-              useNativeDriver: true,
-              tension: 80,
-              friction: 12,
-            }).start();
-            swipeRef.current = "none";
-          }
-        } else if (swipeRef.current === "right" && leftPanelWidth > 0) {
-          if (dx > THRESHOLD || vx > 0.5) {
-            Animated.spring(translateX, {
-              toValue: leftPanelWidth,
-              useNativeDriver: true,
-              tension: 80,
-              friction: 12,
-            }).start();
-          } else {
-            Animated.spring(translateX, {
-              toValue: 0,
-              useNativeDriver: true,
-              tension: 80,
-              friction: 12,
-            }).start();
-            swipeRef.current = "none";
-          }
-        } else {
-          Animated.spring(translateX, {
-            toValue: 0,
-            useNativeDriver: true,
-          }).start();
-          swipeRef.current = "none";
-        }
-      },
+  const triggerHaptic = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }, []);
+
+  const pan = Gesture.Pan()
+    .activeOffsetX([-10, 10])
+    .failOffsetY([-10, 10])
+    .onUpdate((e) => {
+      "worklet";
+      if (e.translationX < 0 && leftPanelWidth > 0) {
+        translateX.value = Math.max(e.translationX, -(leftPanelWidth + 20));
+      } else if (e.translationX > 0 && rightPanelWidth > 0) {
+        translateX.value = Math.min(e.translationX, rightPanelWidth + 20);
+      }
     })
-  ).current;
+    .onEnd((e) => {
+      "worklet";
+      const dx = e.translationX;
+      const vx = e.velocityX;
 
-  const resetPosition = () => {
-    Animated.spring(translateX, {
-      toValue: 0,
-      useNativeDriver: true,
-      tension: 80,
-      friction: 12,
-    }).start();
-    swipeRef.current = "none";
-  };
+      if (dx < 0 && leftPanelWidth > 0) {
+        if (dx < -THRESHOLD || vx < -300) {
+          translateX.value = withSpring(-leftPanelWidth, { damping: 18, stiffness: 200 });
+        } else {
+          translateX.value = withSpring(0, { damping: 18, stiffness: 200 });
+        }
+      } else if (dx > 0 && rightPanelWidth > 0) {
+        if (dx > THRESHOLD || vx > 300) {
+          translateX.value = withSpring(rightPanelWidth, { damping: 18, stiffness: 200 });
+        } else {
+          translateX.value = withSpring(0, { damping: 18, stiffness: 200 });
+        }
+      } else {
+        translateX.value = withSpring(0, { damping: 18, stiffness: 200 });
+      }
+    });
+
+  const cardStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }],
+  }));
+
+  const handleLeftAction = useCallback(
+    (action: ActionButton) => {
+      triggerHaptic();
+      action.onPress();
+      resetPosition();
+    },
+    [triggerHaptic, resetPosition]
+  );
+
+  const handleRightAction = useCallback(
+    (action: ActionButton) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      action.onPress();
+      resetPosition();
+    },
+    [resetPosition]
+  );
 
   return (
     <View style={[styles.outer, style]}>
+      {rightAction && (
+        <View style={[styles.leftReveal, { width: leftPanelWidth }]}>
+          <TouchableOpacity
+            style={[styles.actionBtn, { backgroundColor: rightAction.color }]}
+            onPress={() => handleRightAction(rightAction)}
+          >
+            {rightAction.icon}
+            <Text style={styles.actionText}>{rightAction.label}</Text>
+          </TouchableOpacity>
+        </View>
+      )}
       {leftActions && (
-        <View style={[styles.leftPanel, { width: leftPanelWidth }]}>
+        <View style={[styles.rightReveal, { width: rightPanelWidth }]}>
           {leftActions.map((action, i) => (
             <TouchableOpacity
               key={i}
               style={[styles.actionBtn, { backgroundColor: action.color, width: ACTION_WIDTH }]}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                action.onPress();
-                resetPosition();
-              }}
+              onPress={() => handleLeftAction(action)}
             >
               {action.icon}
               <Text style={styles.actionText}>{action.label}</Text>
@@ -133,34 +126,18 @@ export function SwipeableCard({ children, rightAction, leftActions, style }: Pro
           ))}
         </View>
       )}
-      {rightAction && (
-        <View style={[styles.rightPanel, { width: rightPanelWidth }]}>
-          <TouchableOpacity
-            style={[styles.actionBtn, { backgroundColor: rightAction.color }]}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              rightAction.onPress();
-              resetPosition();
-            }}
+      <GestureDetector gesture={pan}>
+        <Animated.View style={[styles.card, cardStyle]}>
+          <View
+            style={[
+              styles.cardInner,
+              { backgroundColor: colors.glassBackground, borderColor: colors.glassBorder },
+            ]}
           >
-            {rightAction.icon}
-            <Text style={styles.actionText}>{rightAction.label}</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-      <Animated.View
-        style={[styles.card, { transform: [{ translateX }] }]}
-        {...panResponder.panHandlers}
-      >
-        <View
-          style={[
-            styles.cardInner,
-            { backgroundColor: colors.glassBackground, borderColor: colors.glassBorder },
-          ]}
-        >
-          {children}
-        </View>
-      </Animated.View>
+            {children}
+          </View>
+        </Animated.View>
+      </GestureDetector>
     </View>
   );
 }
@@ -179,21 +156,21 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     padding: 16,
   },
-  leftPanel: {
+  leftReveal: {
     position: "absolute",
     left: 0,
     top: 0,
     bottom: 0,
-    flexDirection: "row",
     zIndex: 1,
     borderRadius: 18,
     overflow: "hidden",
   },
-  rightPanel: {
+  rightReveal: {
     position: "absolute",
     right: 0,
     top: 0,
     bottom: 0,
+    flexDirection: "row",
     zIndex: 1,
     borderRadius: 18,
     overflow: "hidden",
