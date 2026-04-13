@@ -14,6 +14,56 @@ import { GlassCard } from "@/components/GlassCard";
 import { SwipeableCard } from "@/components/SwipeableCard";
 import { TimeDisplay } from "@/components/TimeDisplay";
 
+const ITEM_HEIGHT = 48;
+
+function PickerDisplay({
+  value,
+  max,
+  width = 72,
+}: {
+  value: number;
+  max: number;
+  width?: number;
+}) {
+  const colors = useColors();
+  const str = String(value).padStart(2, "0");
+  const prev = String((value - 1 + max) % max).padStart(2, "0");
+  const next = String((value + 1) % max).padStart(2, "0");
+
+  return (
+    <View
+      style={{
+        width,
+        height: ITEM_HEIGHT * 3,
+        overflow: "hidden",
+        position: "relative",
+      }}
+    >
+      <View
+        style={{
+          position: "absolute",
+          top: ITEM_HEIGHT,
+          left: 4,
+          right: 4,
+          height: ITEM_HEIGHT,
+          backgroundColor: colors.secondary,
+          borderRadius: 10,
+        }}
+        pointerEvents="none"
+      />
+      <View style={{ height: ITEM_HEIGHT, alignItems: "center", justifyContent: "center" }}>
+        <Text style={[styles.dimText, { color: colors.mutedForeground }]}>{prev}</Text>
+      </View>
+      <View style={{ height: ITEM_HEIGHT, alignItems: "center", justifyContent: "center" }}>
+        <Text style={[styles.selText, { color: colors.primary }]}>{str}</Text>
+      </View>
+      <View style={{ height: ITEM_HEIGHT, alignItems: "center", justifyContent: "center" }}>
+        <Text style={[styles.dimText, { color: colors.mutedForeground }]}>{next}</Text>
+      </View>
+    </View>
+  );
+}
+
 function formatMs(ms: number) {
   const h = Math.floor(ms / 3600000);
   const m = Math.floor((ms % 3600000) / 60000);
@@ -84,17 +134,14 @@ export function StopwatchScreen() {
     stopwatchRecords,
   } = useApp();
 
-  const { h, m, s, cs } = formatMs(stopwatchMs);
+  const { h, m, s } = formatMs(stopwatchMs);
   const isRunning = stopwatchStatus === "running";
   const isIdle = stopwatchStatus === "idle";
 
   const handleStartPause = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    if (isRunning) {
-      pauseStopwatch();
-    } else {
-      startStopwatch();
-    }
+    if (isRunning) pauseStopwatch();
+    else startStopwatch();
   };
 
   const handleReset = () => {
@@ -105,34 +152,29 @@ export function StopwatchScreen() {
   return (
     <View style={styles.container}>
       <GlassCard style={styles.mainCard} noPadding>
-        <View style={styles.mainInner}>
-          <View style={styles.displayArea}>
-            <TimeDisplay
-              hours={h}
-              minutes={m}
-              seconds={s}
-              ms={cs * 10}
-              size="large"
-              showHours
-              showMs
-            />
+        <View style={styles.pickerInner}>
+          <View style={styles.pickerRow}>
+            <PickerDisplay value={h} max={24} />
+            <Text style={[styles.colon, { color: colors.mutedForeground }]}>:</Text>
+            <PickerDisplay value={m} max={60} />
+            <Text style={[styles.colon, { color: colors.mutedForeground }]}>:</Text>
+            <PickerDisplay value={s} max={60} />
           </View>
-          <View style={styles.controls}>
+          <View style={styles.pickerFooter}>
             <TouchableOpacity
               style={[
-                styles.controlBtn,
-                { backgroundColor: colors.secondary, opacity: isIdle ? 0.4 : 1 },
+                styles.resetBtn,
+                { opacity: isIdle ? 0.25 : 1 },
               ]}
               onPress={handleReset}
               disabled={isIdle}
               testID="stopwatch-reset"
             >
-              <Ionicons name="refresh" size={20} color={colors.mutedForeground} />
-              <Text style={[styles.controlText, { color: colors.mutedForeground }]}>Reset</Text>
+              <Ionicons name="refresh" size={16} color={colors.mutedForeground} />
             </TouchableOpacity>
             <TouchableOpacity
               style={[
-                styles.mainBtn,
+                styles.fab,
                 { backgroundColor: isRunning ? colors.secondary : colors.primary },
               ]}
               onPress={handleStartPause}
@@ -140,17 +182,9 @@ export function StopwatchScreen() {
             >
               <Ionicons
                 name={isRunning ? "pause" : "play"}
-                size={24}
+                size={22}
                 color={isRunning ? colors.foreground : "#fff"}
               />
-              <Text
-                style={[
-                  styles.mainBtnText,
-                  { color: isRunning ? colors.foreground : "#fff" },
-                ]}
-              >
-                {isRunning ? "Pause" : "Start"}
-              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -185,49 +219,60 @@ const styles = StyleSheet.create({
   },
   mainCard: {
     marginBottom: 16,
-    height: 214,
   },
-  mainInner: {
-    flex: 1,
-    paddingVertical: 16,
-    paddingHorizontal: 16,
-    alignItems: "center",
-    justifyContent: "space-evenly",
+  pickerInner: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 12,
   },
-  displayArea: {
-    alignItems: "center",
-  },
-  controls: {
-    flexDirection: "row",
-    gap: 12,
-    width: "100%",
-    paddingHorizontal: 8,
-  },
-  controlBtn: {
+  pickerRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    flex: 1,
     justifyContent: "center",
-    paddingVertical: 14,
-    borderRadius: 14,
   },
-  controlText: {
-    fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
+  colon: {
+    fontSize: 26,
+    fontFamily: "Inter_300Light",
+    paddingHorizontal: 4,
+    marginBottom: 2,
   },
-  mainBtn: {
+  pickerFooter: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    flex: 2,
-    justifyContent: "center",
-    paddingVertical: 14,
-    borderRadius: 14,
+    justifyContent: "space-between",
+    marginTop: 6,
   },
-  mainBtnText: {
-    fontSize: 18,
+  resetBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  fab: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.18,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  selText: {
+    fontSize: 26,
     fontFamily: "Inter_700Bold",
+    fontVariant: ["tabular-nums"],
+    letterSpacing: -0.5,
+  },
+  dimText: {
+    fontSize: 20,
+    fontFamily: "Inter_400Regular",
+    fontVariant: ["tabular-nums"],
+    letterSpacing: -0.5,
+    opacity: 0.5,
   },
   list: {
     flex: 1,

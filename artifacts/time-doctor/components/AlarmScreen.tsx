@@ -116,7 +116,7 @@ export function AlarmScreen() {
               selectedIndex={hIdx}
               onSelect={setHIdx}
               width={72}
-              itemHeight={36}
+              itemHeight={48}
             />
             <Text style={[styles.colon, { color: colors.mutedForeground }]}>:</Text>
             <ScrollPicker
@@ -124,7 +124,7 @@ export function AlarmScreen() {
               selectedIndex={mIdx}
               onSelect={setMIdx}
               width={72}
-              itemHeight={36}
+              itemHeight={48}
             />
             <View style={styles.ampmSpacer} />
             <ScrollPicker
@@ -132,24 +132,18 @@ export function AlarmScreen() {
               selectedIndex={ampmIdx}
               onSelect={setAmpmIdx}
               width={64}
-              itemHeight={36}
+              itemHeight={48}
             />
           </View>
-          <View style={styles.pickerLabels}>
-            <Text style={[styles.pickerLabel, { color: colors.mutedForeground }]}>HR</Text>
-            <View style={{ width: 28 }} />
-            <Text style={[styles.pickerLabel, { color: colors.mutedForeground }]}>MIN</Text>
-            <View style={{ width: 48 }} />
-            <Text style={[styles.pickerLabel, { color: colors.mutedForeground, width: 64 }]}></Text>
+          <View style={styles.pickerFooter}>
+            <TouchableOpacity
+              style={[styles.fab, { backgroundColor: colors.primary }]}
+              onPress={handleAdd}
+              testID="add-alarm"
+            >
+              <Ionicons name="alarm-outline" size={20} color="#fff" />
+            </TouchableOpacity>
           </View>
-          <TouchableOpacity
-            style={[styles.addBtn, { backgroundColor: colors.primary }]}
-            onPress={handleAdd}
-            testID="add-alarm"
-          >
-            <Ionicons name="alarm-outline" size={18} color="#fff" />
-            <Text style={styles.addBtnText}>Add Alarm</Text>
-          </TouchableOpacity>
         </View>
       </GlassCard>
 
@@ -180,12 +174,11 @@ const styles = StyleSheet.create({
   },
   pickerCard: {
     marginBottom: 16,
-    height: 214,
   },
   pickerInner: {
     paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 14,
+    paddingTop: 12,
+    paddingBottom: 12,
   },
   pickerRow: {
     flexDirection: "row",
@@ -193,40 +186,31 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   colon: {
-    fontSize: 28,
+    fontSize: 26,
     fontFamily: "Inter_300Light",
     paddingHorizontal: 4,
-    marginBottom: 4,
+    marginBottom: 2,
   },
   ampmSpacer: {
     width: 16,
   },
-  pickerLabels: {
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    marginTop: 4,
-    marginBottom: 8,
-  },
-  pickerLabel: {
-    fontSize: 11,
-    fontFamily: "Inter_600SemiBold",
-    letterSpacing: 1.5,
-    width: 72,
-    textAlign: "center",
-  },
-  addBtn: {
+  pickerFooter: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 14,
+    justifyContent: "flex-end",
+    marginTop: 6,
   },
-  addBtnText: {
-    color: "#fff",
-    fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
+  fab: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.18,
+    shadowRadius: 6,
+    elevation: 4,
   },
   list: {
     flex: 1,
