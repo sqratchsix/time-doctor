@@ -3,7 +3,6 @@ import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import {
   FlatList,
-  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -28,20 +27,7 @@ function TimerCard({ timer }: { timer: CountdownTimer }) {
   const m = Math.floor((timer.remainingSeconds % 3600) / 60);
   const s = timer.remainingSeconds % 60;
 
-  const elapsedSeconds = timer.totalSeconds - timer.remainingSeconds;
-  const eh = Math.floor(elapsedSeconds / 3600);
-  const em = Math.floor((elapsedSeconds % 3600) / 60);
-  const es = elapsedSeconds % 60;
-
   const progress = timer.totalSeconds > 0 ? timer.remainingSeconds / timer.totalSeconds : 0;
-
-  const statusLabel = timer.status === "running"
-    ? "Running"
-    : timer.status === "paused"
-    ? "Paused"
-    : timer.status === "done"
-    ? "Done"
-    : "Ready";
 
   const statusColor =
     timer.status === "running"
@@ -49,6 +35,9 @@ function TimerCard({ timer }: { timer: CountdownTimer }) {
       : timer.status === "done"
       ? colors.success
       : colors.timerPaused;
+
+  const isRunning = timer.status === "running";
+  const isDone = timer.status === "done";
 
   return (
     <SwipeableCard
@@ -62,85 +51,66 @@ function TimerCard({ timer }: { timer: CountdownTimer }) {
         {
           label: "+30s",
           color: colors.swipeAdd,
-          icon: <Ionicons name="add" size={18} color="#fff" />,
+          icon: <Ionicons name="add" size={16} color="#fff" />,
           onPress: () => addTimeToCountdown(timer.id, 30),
         },
         {
           label: "+1m",
           color: colors.primary,
-          icon: <Ionicons name="add" size={18} color="#fff" />,
+          icon: <Ionicons name="add" size={16} color="#fff" />,
           onPress: () => addTimeToCountdown(timer.id, 60),
         },
       ]}
     >
       <View style={styles.cardContent}>
-        <View style={styles.cardHeader}>
-          <Text style={[styles.statusLabel, { color: statusColor }]}>{statusLabel}</Text>
-          <View style={styles.progressTrack}>
-            <View
-              style={[
-                styles.progressFill,
-                {
-                  width: `${Math.round(progress * 100)}%`,
-                  backgroundColor: statusColor,
-                },
-              ]}
-            />
-          </View>
+        <View style={styles.progressTrack}>
+          <View
+            style={[
+              styles.progressFill,
+              {
+                width: `${Math.round(progress * 100)}%`,
+                backgroundColor: statusColor,
+              },
+            ]}
+          />
         </View>
-        <View style={styles.cardTimeRow}>
-          <View style={styles.timeColumn}>
-            <TimeDisplay hours={h} minutes={m} seconds={s} size="medium" showHours={true} />
-            {elapsedSeconds > 0 && (
-              <View style={styles.elapsedRow}>
-                <Ionicons name="time-outline" size={11} color={colors.mutedForeground} />
-                <Text style={[styles.elapsedLabel, { color: colors.mutedForeground }]}>
-                  +{eh > 0 ? `${String(eh).padStart(2,"0")}:` : ""}
-                  {String(em).padStart(2,"0")}:{String(es).padStart(2,"0")} elapsed
-                </Text>
-              </View>
-            )}
-          </View>
-          <View style={styles.cardControls}>
+        <View style={styles.cardBody}>
+          <TimeDisplay
+            hours={h}
+            minutes={m}
+            seconds={s}
+            size="medium"
+            showHours
+            showMsPlaceholder
+          />
+          <View style={styles.cardActions}>
             <TouchableOpacity
-              style={[styles.controlBtn, { backgroundColor: colors.secondary }]}
+              style={[styles.iconBtn, { backgroundColor: colors.secondary }]}
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 resetCountdown(timer.id);
               }}
               testID={`reset-countdown-${timer.id}`}
             >
-              <Ionicons name="refresh" size={16} color={colors.mutedForeground} />
+              <Ionicons name="refresh" size={15} color={colors.mutedForeground} />
             </TouchableOpacity>
             <TouchableOpacity
               style={[
-                styles.controlBtn,
-                {
-                  backgroundColor:
-                    timer.status === "running" ? colors.secondary : colors.primary,
-                  minWidth: 72,
-                },
+                styles.playBtn,
+                { backgroundColor: isRunning || isDone ? colors.secondary : colors.primary },
               ]}
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                if (timer.status === "running") pauseCountdown(timer.id);
+                if (isRunning) pauseCountdown(timer.id);
                 else startCountdown(timer.id);
               }}
               testID={`start-pause-countdown-${timer.id}`}
             >
               <Ionicons
-                name={timer.status === "running" ? "pause" : "play"}
+                name={isRunning ? "pause" : "play"}
                 size={16}
-                color={timer.status === "running" ? colors.mutedForeground : "#fff"}
+                color={isRunning || isDone ? colors.mutedForeground : "#fff"}
               />
-              <Text
-                style={[
-                  styles.controlBtnText,
-                  { color: timer.status === "running" ? colors.mutedForeground : "#fff" },
-                ]}
-              >
-                {timer.status === "running" ? "Pause" : "Start"}
-              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -174,6 +144,7 @@ export function CountdownScreen() {
               onSelect={setHIdx}
               width={72}
               itemHeight={48}
+              visibleCount={3}
             />
             <Text style={[styles.pickerColon, { color: colors.mutedForeground }]}>:</Text>
             <ScrollPicker
@@ -182,6 +153,7 @@ export function CountdownScreen() {
               onSelect={setMIdx}
               width={72}
               itemHeight={48}
+              visibleCount={3}
             />
             <Text style={[styles.pickerColon, { color: colors.mutedForeground }]}>:</Text>
             <ScrollPicker
@@ -190,23 +162,25 @@ export function CountdownScreen() {
               onSelect={setSIdx}
               width={72}
               itemHeight={48}
+              visibleCount={3}
             />
           </View>
-          <View style={styles.pickerLabels}>
-            <Text style={[styles.pickerLabel, { color: colors.mutedForeground }]}>HRS</Text>
-            <View style={{ width: 24 }} />
-            <Text style={[styles.pickerLabel, { color: colors.mutedForeground }]}>MIN</Text>
-            <View style={{ width: 24 }} />
-            <Text style={[styles.pickerLabel, { color: colors.mutedForeground }]}>SEC</Text>
+          <View style={styles.pickerFooter}>
+            <View style={styles.pickerLabels}>
+              <Text style={[styles.pickerLabel, { color: colors.mutedForeground }]}>HRS</Text>
+              <View style={{ width: 24 }} />
+              <Text style={[styles.pickerLabel, { color: colors.mutedForeground }]}>MIN</Text>
+              <View style={{ width: 24 }} />
+              <Text style={[styles.pickerLabel, { color: colors.mutedForeground }]}>SEC</Text>
+            </View>
+            <TouchableOpacity
+              style={[styles.fab, { backgroundColor: colors.primary }]}
+              onPress={handleAdd}
+              testID="add-countdown"
+            >
+              <Ionicons name="add" size={22} color="#fff" />
+            </TouchableOpacity>
           </View>
-          <TouchableOpacity
-            style={[styles.addBtn, { backgroundColor: colors.primary }]}
-            onPress={handleAdd}
-            testID="add-countdown"
-          >
-            <Ionicons name="add" size={18} color="#fff" />
-            <Text style={styles.addBtnText}>Add Timer</Text>
-          </TouchableOpacity>
         </View>
       </GlassCard>
 
@@ -240,27 +214,29 @@ const styles = StyleSheet.create({
   },
   pickerInner: {
     paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 16,
+    paddingTop: 12,
+    paddingBottom: 12,
   },
   pickerRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    height: 240,
   },
   pickerColon: {
-    fontSize: 28,
+    fontSize: 26,
     fontFamily: "Inter_300Light",
     paddingHorizontal: 4,
-    marginBottom: 4,
+    marginBottom: 2,
+  },
+  pickerFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 6,
   },
   pickerLabels: {
     flexDirection: "row",
-    justifyContent: "center",
     alignItems: "center",
-    marginTop: 4,
-    marginBottom: 12,
   },
   pickerLabel: {
     fontSize: 11,
@@ -269,18 +245,17 @@ const styles = StyleSheet.create({
     width: 72,
     textAlign: "center",
   },
-  addBtn: {
-    flexDirection: "row",
+  fab: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 14,
-  },
-  addBtnText: {
-    color: "#fff",
-    fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.18,
+    shadowRadius: 6,
+    elevation: 4,
   },
   list: {
     flex: 1,
@@ -288,24 +263,12 @@ const styles = StyleSheet.create({
   listContent: {
     paddingBottom: 20,
   },
-  cardContent: {},
-  cardHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginBottom: 10,
-  },
-  statusLabel: {
-    fontSize: 11,
-    fontFamily: "Inter_600SemiBold",
-    letterSpacing: 1,
-    textTransform: "uppercase",
-    minWidth: 48,
+  cardContent: {
+    gap: 10,
   },
   progressTrack: {
-    flex: 1,
     height: 3,
-    backgroundColor: "rgba(128,128,128,0.2)",
+    backgroundColor: "rgba(128,128,128,0.15)",
     borderRadius: 2,
     overflow: "hidden",
   },
@@ -313,41 +276,29 @@ const styles = StyleSheet.create({
     height: 3,
     borderRadius: 2,
   },
-  cardTimeRow: {
+  cardBody: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  timeColumn: {
-    flexShrink: 1,
-  },
-  elapsedRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    marginTop: 2,
-  },
-  elapsedLabel: {
-    fontSize: 11,
-    fontFamily: "Inter_400Regular",
-    fontVariant: ["tabular-nums"],
-  },
-  cardControls: {
+  cardActions: {
     flexDirection: "row",
     gap: 8,
     alignItems: "center",
   },
-  controlBtn: {
-    flexDirection: "row",
+  iconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: "center",
-    gap: 6,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 12,
+    justifyContent: "center",
   },
-  controlBtnText: {
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
+  playBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
   },
   empty: {
     alignItems: "center",

@@ -10,6 +10,7 @@ type Props = {
   size?: "large" | "medium" | "small";
   color?: string;
   showMs?: boolean;
+  showMsPlaceholder?: boolean;
   showHours?: boolean;
 };
 
@@ -21,22 +22,22 @@ export function TimeDisplay({
   size = "large",
   color,
   showMs = false,
+  showMsPlaceholder = false,
   showHours = true,
 }: Props) {
   const colors = useColors();
   const displayColor = color ?? colors.timeDisplay;
 
-  const fontSize =
-    size === "large" ? 56 : size === "medium" ? 40 : 28;
-  const colonSize =
-    size === "large" ? 48 : size === "medium" ? 34 : 24;
-  const msSize =
-    size === "large" ? 32 : size === "medium" ? 24 : 18;
+  const fontSize = size === "large" ? 56 : size === "medium" ? 40 : 28;
+  const colonSize = size === "large" ? 48 : size === "medium" ? 34 : 24;
+  const msSize = size === "large" ? 32 : size === "medium" ? 22 : 18;
 
   const h = String(hours).padStart(2, "0");
   const m = String(minutes).padStart(2, "0");
   const s = String(seconds).padStart(2, "0");
   const msStr = ms !== undefined ? String(Math.floor(ms / 10)).padStart(2, "0") : "00";
+
+  const showMsSection = showMs || showMsPlaceholder;
 
   return (
     <View style={styles.row}>
@@ -74,7 +75,7 @@ export function TimeDisplay({
       >
         {s}
       </Text>
-      {showMs && (
+      {showMsSection && (
         <>
           <Text
             style={[styles.colonSmall, { fontSize: msSize, color: displayColor }]}
@@ -83,10 +84,17 @@ export function TimeDisplay({
             .
           </Text>
           <Text
-            style={[styles.ms, { fontSize: msSize, color: displayColor }]}
+            style={[
+              styles.ms,
+              {
+                fontSize: msSize,
+                color: displayColor,
+                opacity: showMs ? 0.7 : 0.2,
+              },
+            ]}
             allowFontScaling={false}
           >
-            {msStr}
+            {showMs ? msStr : "--"}
           </Text>
         </>
       )}
@@ -125,6 +133,5 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     fontVariant: ["tabular-nums"],
     minWidth: 36,
-    opacity: 0.7,
   },
 });

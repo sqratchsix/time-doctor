@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import {
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -15,9 +15,8 @@ type Props = {
   onSelect: (index: number) => void;
   width?: number;
   itemHeight?: number;
+  visibleCount?: number;
 };
-
-const PADDING_ITEMS = 2;
 
 export function ScrollPicker({
   values,
@@ -25,30 +24,29 @@ export function ScrollPicker({
   onSelect,
   width = 72,
   itemHeight = 48,
+  visibleCount = 3,
 }: Props) {
   const colors = useColors();
   const flatRef = useRef<FlatList>(null);
-  const visibleCount = 5;
+  const paddingItems = Math.floor(visibleCount / 2);
   const containerHeight = itemHeight * visibleCount;
   const onSelectRef = useRef(onSelect);
-  const didInitRef = useRef(false);
 
   useEffect(() => {
     onSelectRef.current = onSelect;
   });
 
   const padded = [
-    ...Array(PADDING_ITEMS).fill(""),
+    ...Array(paddingItems).fill(""),
     ...values,
-    ...Array(PADDING_ITEMS).fill(""),
+    ...Array(paddingItems).fill(""),
   ];
 
   const handleScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = e.nativeEvent.contentOffset.y;
     const idx = Math.round(y / itemHeight);
-    const realIdx = idx;
-    if (realIdx >= 0 && realIdx < values.length) {
-      onSelectRef.current(realIdx);
+    if (idx >= 0 && idx < values.length) {
+      onSelectRef.current(idx);
     }
   };
 
@@ -58,7 +56,6 @@ export function ScrollPicker({
         offset: selectedIndex * itemHeight,
         animated: false,
       });
-      didInitRef.current = true;
     }, 80);
     return () => clearTimeout(timer);
   }, []);
@@ -69,7 +66,7 @@ export function ScrollPicker({
         style={[
           styles.selector,
           {
-            top: itemHeight * PADDING_ITEMS,
+            top: itemHeight * paddingItems,
             height: itemHeight,
             backgroundColor: colors.secondary,
             borderRadius: 10,
@@ -93,7 +90,7 @@ export function ScrollPicker({
         onMomentumScrollEnd={handleScrollEnd}
         onScrollEndDrag={handleScrollEnd}
         renderItem={({ item, index }) => {
-          const realIdx = index - PADDING_ITEMS;
+          const realIdx = index - paddingItems;
           const isSelected = realIdx === selectedIndex;
           const isEmpty = item === "";
           return (
