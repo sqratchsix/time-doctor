@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Dimensions,
+  Image as RNImage,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -25,9 +26,51 @@ const SCREEN = Dimensions.get("window");
 const MIN_SCALE = 1.0;
 const MAX_SCALE = 4.0;
 
-function clampOffset(val: number, s: number, dim: number): number {
+/**
+ * Computes half the image's display width / height when shown with resizeMode="cover"
+ * on the full screen. These values drive the pan clamp — at scale `s` the image
+ * extends `maxBase * s` from its center, so the maximum safe translation before
+ * an edge is exposed is `maxBase * s − halfScreenDim`.
+ */
+function getCoverHalfDims(source: number | null): { halfW: number; halfH: number } {
+  if (!source) return { halfW: SCREEN.width / 2, halfH: SCREEN.height / 2 };
+  const asset = RNImage.resolveAssetSource(source);
+  if (!asset?.width || !asset?.height) {
+    return { halfW: SCREEN.width / 2, halfH: SCREEN.height / 2 };
+  }
+  const imageAspect = asset.width / asset.height;
+  const screenAspect = SCREEN.width / SCREEN.height;
+  let coverW: number;
+  let coverH: number;
+  if (imageAspect > screenAspect) {
+    // Landscape image → fill by height
+    coverH = SCREEN.height;
+    coverW = SCREEN.height * imageAspect;
+  } else {
+    // Portrait / square image → fill by width
+    coverW = SCREEN.width;
+    coverH = SCREEN.width / imageAspect;
+  }
+  return { halfW: coverW / 2, halfH: coverH / 2 };
+}
+
+/**
+ * Clamp a translation value so that the image edge never passes the container edge.
+ *
+ * maxBase   — half the image's natural cover-mode display size (e.g. halfW or halfH)
+ * s         — current scale multiplier
+ * halfDim   — half the container size in the same axis (SCREEN.width/2 or height/2)
+ *
+ * derivation:
+ *   image spans [center + tx - maxBase*s, center + tx + maxBase*s]
+ *   container spans [0, 2*halfDim]
+ *   require left edge ≤ 0  →  tx ≤ maxBase*s − halfDim
+ *   require right edge ≥ 2*halfDim  →  tx ≥ −(maxBase*s − halfDim)
+ */
+function clampOffset(val: number, s: number, maxBase: number, halfDim: number): number {
   "worklet";
-  const maxOff = ((s - 1) / 2) * dim;
+  const maxOff = maxBase * s - halfDim;
+  if (maxOff <= 0) return 0; // image is smaller than container in this axis
   return Math.max(-maxOff, Math.min(maxOff, val));
 }
 
@@ -53,6 +96,21 @@ export function BackgroundAdjuster({ collapsed }: Props) {
   const baseScale = useSharedValue(settings.backgroundScale);
   const baseOffsetX = useSharedValue(settings.backgroundOffsetX);
   const baseOffsetY = useSharedValue(settings.backgroundOffsetY);
+
+  // Shared values for the clamp formula — updated when the image changes
+  const halfCoverW = useSharedValue(SCREEN.width / 2);
+  const halfCoverH = useSharedValue(SCREEN.height / 2);
+
+  // Compute cover dimensions from image metadata
+  const applyImageDims = useCallback((src: number | null) => {
+    const { halfW, halfH } = getCoverHalfDims(src);
+    halfCoverW.value = halfW;
+    halfCoverH.value = halfH;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    applyImageDims(bg.source as number | null);
+  }, [settings.backgroundImage]);
 
   useEffect(() => {
     if (previewWidth > 0) {
@@ -85,8 +143,8 @@ export function BackgroundAdjuster({ collapsed }: Props) {
       "worklet";
       const next = Math.max(MIN_SCALE, Math.min(MAX_SCALE, baseScale.value * e.scale));
       scale.value = next;
-      offsetX.value = clampOffset(offsetX.value, next, SCREEN.width);
-      offsetY.value = clampOffset(offsetY.value, next, SCREEN.height);
+      offsetX.value = clampOffset(offsetX.value, next, halfCoverW.value, SCREEN.width / 2);
+      offsetY.value = clampOffset(offsetY.value, next, halfCoverH.value, SCREEN.height / 2);
     })
     .onEnd(() => {
       "worklet";
@@ -107,8 +165,8 @@ export function BackgroundAdjuster({ collapsed }: Props) {
       const s = scale.value;
       const newX = baseOffsetX.value + (r > 0 ? e.translationX / r : 0);
       const newY = baseOffsetY.value + (r > 0 ? e.translationY / r : 0);
-      offsetX.value = clampOffset(newX, s, SCREEN.width);
-      offsetY.value = clampOffset(newY, s, SCREEN.height);
+      offsetX.value = clampOffset(newX, s, halfCoverW.value, SCREEN.width / 2);
+      offsetY.value = clampOffset(newY, s, halfCoverH.value, SCREEN.height / 2);
     })
     .onEnd(() => {
       "worklet";
