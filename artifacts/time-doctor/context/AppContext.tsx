@@ -95,17 +95,12 @@ const STORAGE_KEYS = {
   settings: "td_settings",
 };
 
-const ALARM_TONE_URLS: Record<AlarmTone, string> = {
-  Default:
-    "https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3",
-  Bell:
-    "https://www.soundjay.com/button/sounds/beep-01a.mp3",
-  Chime:
-    "https://www.soundjay.com/misc/sounds/bell-ringing-01.mp3",
-  Digital:
-    "https://www.soundjay.com/button/sounds/beep-07.mp3",
-  Radar:
-    "https://www.soundjay.com/button/sounds/beep-09.mp3",
+const ALARM_TONE_ASSETS: Record<AlarmTone, number> = {
+  Default: require("../assets/sounds/default.mp3") as number,
+  Bell: require("../assets/sounds/bell.mp3") as number,
+  Chime: require("../assets/sounds/chime.mp3") as number,
+  Digital: require("../assets/sounds/digital.mp3") as number,
+  Radar: require("../assets/sounds/radar.mp3") as number,
 };
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
@@ -221,9 +216,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         soundRef.current = null;
       }
       const tone = settingsRef.current.alarmTone;
-      const url = ALARM_TONE_URLS[tone];
+      const asset = ALARM_TONE_ASSETS[tone];
       const { sound } = await Audio.Sound.createAsync(
-        { uri: url },
+        asset,
         { isLooping: true, volume: settingsRef.current.volume }
       );
       soundRef.current = sound;
@@ -380,8 +375,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       clearInterval(stopwatchRef.current);
       stopwatchRef.current = null;
     }
-    stopwatchAccumulatedRef.current +=
-      Date.now() - stopwatchStartRef.current;
+    const elapsed = Date.now() - stopwatchStartRef.current;
+    stopwatchAccumulatedRef.current += elapsed;
+    const totalMs = stopwatchAccumulatedRef.current;
+    if (totalMs > 100) {
+      const record: StopwatchRecord = {
+        id: genId(),
+        durationMs: totalMs,
+        createdAt: Date.now(),
+      };
+      setStopwatchRecords((prev) => [record, ...prev]);
+    }
     setStopwatchStatus("paused");
   }, []);
 
@@ -390,18 +394,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       clearInterval(stopwatchRef.current);
       stopwatchRef.current = null;
     }
-    const finalMs =
-      stopwatchAccumulatedRef.current +
-      (stopwatchStatusRef.current === "running"
-        ? Date.now() - stopwatchStartRef.current
-        : 0);
-    if (finalMs > 100) {
-      const record: StopwatchRecord = {
-        id: genId(),
-        durationMs: finalMs,
-        createdAt: Date.now(),
-      };
-      setStopwatchRecords((prev) => [record, ...prev]);
+    if (stopwatchStatusRef.current === "running") {
+      const elapsed = Date.now() - stopwatchStartRef.current;
+      stopwatchAccumulatedRef.current += elapsed;
+      const totalMs = stopwatchAccumulatedRef.current;
+      if (totalMs > 100) {
+        const record: StopwatchRecord = {
+          id: genId(),
+          durationMs: totalMs,
+          createdAt: Date.now(),
+        };
+        setStopwatchRecords((prev) => [record, ...prev]);
+      }
     }
     stopwatchAccumulatedRef.current = 0;
     setStopwatchMs(0);

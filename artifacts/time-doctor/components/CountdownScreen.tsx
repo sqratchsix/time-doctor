@@ -28,6 +28,11 @@ function TimerCard({ timer }: { timer: CountdownTimer }) {
   const m = Math.floor((timer.remainingSeconds % 3600) / 60);
   const s = timer.remainingSeconds % 60;
 
+  const elapsedSeconds = timer.totalSeconds - timer.remainingSeconds;
+  const eh = Math.floor(elapsedSeconds / 3600);
+  const em = Math.floor((elapsedSeconds % 3600) / 60);
+  const es = elapsedSeconds % 60;
+
   const progress = timer.totalSeconds > 0 ? timer.remainingSeconds / timer.totalSeconds : 0;
 
   const statusLabel = timer.status === "running"
@@ -84,7 +89,18 @@ function TimerCard({ timer }: { timer: CountdownTimer }) {
           </View>
         </View>
         <View style={styles.cardTimeRow}>
-          <TimeDisplay hours={h} minutes={m} seconds={s} size="medium" showHours={true} />
+          <View style={styles.timeColumn}>
+            <TimeDisplay hours={h} minutes={m} seconds={s} size="medium" showHours={true} />
+            {elapsedSeconds > 0 && (
+              <View style={styles.elapsedRow}>
+                <Ionicons name="time-outline" size={11} color={colors.mutedForeground} />
+                <Text style={[styles.elapsedLabel, { color: colors.mutedForeground }]}>
+                  +{eh > 0 ? `${String(eh).padStart(2,"0")}:` : ""}
+                  {String(em).padStart(2,"0")}:{String(es).padStart(2,"0")} elapsed
+                </Text>
+              </View>
+            )}
+          </View>
           <View style={styles.cardControls}>
             <TouchableOpacity
               style={[styles.controlBtn, { backgroundColor: colors.secondary }]}
@@ -301,6 +317,20 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  timeColumn: {
+    flexShrink: 1,
+  },
+  elapsedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 2,
+  },
+  elapsedLabel: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    fontVariant: ["tabular-nums"],
   },
   cardControls: {
     flexDirection: "row",
