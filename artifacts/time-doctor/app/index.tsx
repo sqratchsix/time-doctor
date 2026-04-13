@@ -28,8 +28,8 @@ import { AlarmScreen } from "@/components/AlarmScreen";
 
 const TABS = [
   { key: "countdown", label: "Countdown", icon: "timer-outline" as const },
-  { key: "stopwatch", label: "Stopwatch", icon: "stopwatch-outline" as const },
   { key: "alarm", label: "Alarm", icon: "alarm-outline" as const },
+  { key: "stopwatch", label: "Stopwatch", icon: "stopwatch-outline" as const },
 ];
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
@@ -229,12 +229,12 @@ export default function HomeScreen() {
         </SwipePage>
         <SwipePage activeTab={activeTab} total={TABS.length} goToTab={goToTab}>
           <View style={styles.page}>
-            <StopwatchScreen />
+            <AlarmScreen />
           </View>
         </SwipePage>
         <SwipePage activeTab={activeTab} total={TABS.length} goToTab={goToTab}>
           <View style={styles.page}>
-            <AlarmScreen />
+            <StopwatchScreen />
           </View>
         </SwipePage>
       </ScrollView>
