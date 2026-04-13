@@ -21,9 +21,24 @@ const HOURS_12 = Array.from({ length: 12 }, (_, i) =>
 const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, "0"));
 const AMPM = ["AM", "PM"];
 
+function getNextFireLabel(alarm: AlarmItem) {
+  const now = new Date();
+  let hour24 = alarm.hour % 12;
+  if (alarm.ampm === "PM") hour24 += 12;
+  const fire = new Date(now);
+  fire.setHours(hour24, alarm.minute, 0, 0);
+  if (fire <= now) fire.setDate(fire.getDate() + 1);
+  const diffMs = fire.getTime() - now.getTime();
+  const diffMin = Math.max(1, Math.round(diffMs / 60000));
+  const hours = Math.floor(diffMin / 60);
+  const minutes = diffMin % 60;
+  return `in ${hours} hour${hours === 1 ? "" : "s"}${minutes ? ` ${minutes} min` : ""}`;
+}
+
 function AlarmCard({ alarm }: { alarm: AlarmItem }) {
   const colors = useColors();
   const { deleteAlarm, toggleAlarm } = useApp();
+  const nextFireLabel = getNextFireLabel(alarm);
 
   const h = String(alarm.hour).padStart(2, "0");
   const m = String(alarm.minute).padStart(2, "0");
@@ -49,8 +64,11 @@ function AlarmCard({ alarm }: { alarm: AlarmItem }) {
             {h}:{m}
             <Text style={styles.alarmAmpm}> {alarm.ampm}</Text>
           </Text>
+          <Text style={[styles.fireNote, { color: colors.mutedForeground }]}>
+            Fires {nextFireLabel}
+          </Text>
           {alarm.label ? (
-            <Text style={[styles.alarmLabel, { color: colors.mutedForeground }]}>
+            <Text style={[styles.alarmLabel, { color: colors.mutedForeground }]}> 
               {alarm.label}
             </Text>
           ) : null}
@@ -144,7 +162,7 @@ export function AlarmScreen() {
         ListEmptyComponent={
           <View style={styles.empty}>
             <Ionicons name="alarm-outline" size={36} color={colors.mutedForeground} />
-            <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+            <Text style={[styles.emptyText, { color: colors.mutedForeground }]}> 
               Add an alarm above
             </Text>
           </View>
@@ -229,6 +247,11 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontFamily: "Inter_600SemiBold",
     letterSpacing: 0,
+  },
+  fireNote: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    marginTop: 4,
   },
   alarmLabel: {
     fontSize: 13,
