@@ -15,6 +15,8 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { runOnJS } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { useApp } from "@/context/AppContext";
@@ -31,6 +33,32 @@ const TABS = [
 ];
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
+
+type SwipePageProps = {
+  children: React.ReactNode;
+  activeTab: number;
+  total: number;
+  goToTab: (i: number) => void;
+};
+
+function SwipePage({ children, activeTab, total, goToTab }: SwipePageProps) {
+  const pan = Gesture.Pan()
+    .activeOffsetX([-22, 22])
+    .failOffsetY([-12, 12])
+    .onEnd((e) => {
+      "worklet";
+      if (e.translationX < -40 || e.velocityX < -400) {
+        runOnJS(goToTab)(Math.min(activeTab + 1, total - 1));
+      } else if (e.translationX > 40 || e.velocityX > 400) {
+        runOnJS(goToTab)(Math.max(activeTab - 1, 0));
+      }
+    });
+  return (
+    <GestureDetector gesture={pan}>
+      <View style={{ flex: 1 }}>{children}</View>
+    </GestureDetector>
+  );
+}
 
 export default function HomeScreen() {
   const colors = useColors();
@@ -194,15 +222,21 @@ export default function HomeScreen() {
         contentContainerStyle={{ width: SCREEN_WIDTH * TABS.length }}
         bounces={false}
       >
-        <View style={styles.page}>
-          <CountdownScreen />
-        </View>
-        <View style={styles.page}>
-          <StopwatchScreen />
-        </View>
-        <View style={styles.page}>
-          <AlarmScreen />
-        </View>
+        <SwipePage activeTab={activeTab} total={TABS.length} goToTab={goToTab}>
+          <View style={styles.page}>
+            <CountdownScreen />
+          </View>
+        </SwipePage>
+        <SwipePage activeTab={activeTab} total={TABS.length} goToTab={goToTab}>
+          <View style={styles.page}>
+            <StopwatchScreen />
+          </View>
+        </SwipePage>
+        <SwipePage activeTab={activeTab} total={TABS.length} goToTab={goToTab}>
+          <View style={styles.page}>
+            <AlarmScreen />
+          </View>
+        </SwipePage>
       </ScrollView>
 
       <Modal
