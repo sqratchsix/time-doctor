@@ -1,6 +1,13 @@
 import * as Haptics from "expo-haptics";
-import React, { useCallback } from "react";
-import { StyleSheet, Text, TouchableOpacity, View, ViewStyle } from "react-native";
+import React, { useCallback, useState } from "react";
+import {
+  LayoutChangeEvent,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  ViewStyle,
+} from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   useAnimatedStyle,
@@ -29,153 +36,201 @@ type Props = {
   style?: ViewStyle;
 };
 
-const ACTION_WIDTH = 72;
-const THRESHOLD = 50;
-const SPRING = { damping: 18, stiffness: 200 };
+const BTN_WIDTH = 64;
+const BTN_GAP = 8;
+const ACTION_WIDTH = BTN_WIDTH + BTN_GAP;
+const THRESHOLD = 48;
+const SPRING = { damping: 20, stiffness: 220 };
 
 export function SwipeableCard({ children, rightAction, leftActions, style }: Props) {
   const colors = useColors();
-  const translateX = useSharedValue(0);
+  const [cardWidth, setCardWidth] = useState(0);
 
   const deleteRevealWidth = rightAction ? ACTION_WIDTH : 0;
   const addActionsRevealWidth = leftActions ? leftActions.length * ACTION_WIDTH : 0;
 
-  const resetPosition = useCallback(() => {
-    translateX.value = withSpring(0, SPRING);
-  }, [translateX]);
+  // Row layout: [leftActions | card | rightAction]
+  // At rest: row is offset so only the card is visible
+  const restX = -addActionsRevealWidth;
+  const leftRevealX = 0;
+  const rightRevealX = -(addActionsRevealWidth + deleteRevealWidth);
+
+  const position = useSharedValue(restX);
+  const startPosition = useSharedValue(restX);
+
+  const snapToRest = useCallback(() => {
+    position.value = withSpring(-addActionsRevealWidth, SPRING);
+  }, [position, addActionsRevealWidth]);
 
   const pan = Gesture.Pan()
     .activeOffsetX([-10, 10])
-    .failOffsetY([-10, 10])
+    .failOffsetY([-15, 15])
+    .onStart(() => {
+      "worklet";
+      startPosition.value = position.value;
+    })
     .onUpdate((e) => {
       "worklet";
-      const dx = e.translationX;
-      if (dx < 0 && deleteRevealWidth > 0) {
-        translateX.value = Math.max(dx, -(deleteRevealWidth + 20));
-      } else if (dx > 0 && addActionsRevealWidth > 0) {
-        translateX.value = Math.min(dx, addActionsRevealWidth + 20);
-      }
+      const raw = startPosition.value + e.translationX;
+      position.value = Math.max(rightRevealX - 16, Math.min(leftRevealX + 16, raw));
     })
     .onEnd((e) => {
       "worklet";
       const dx = e.translationX;
       const vx = e.velocityX;
-
-      if (dx < 0 && deleteRevealWidth > 0) {
-        if (dx < -THRESHOLD || vx < -300) {
-          translateX.value = withSpring(-deleteRevealWidth, SPRING);
-        } else {
-          translateX.value = withSpring(0, SPRING);
-        }
-      } else if (dx > 0 && addActionsRevealWidth > 0) {
-        if (dx > THRESHOLD || vx > 300) {
-          translateX.value = withSpring(addActionsRevealWidth, SPRING);
-        } else {
-          translateX.value = withSpring(0, SPRING);
-        }
+      if ((dx > THRESHOLD || vx > 400) && addActionsRevealWidth > 0) {
+        position.value = withSpring(leftRevealX, SPRING);
+      } else if ((dx < -THRESHOLD || vx < -400) && deleteRevealWidth > 0) {
+        position.value = withSpring(rightRevealX, SPRING);
       } else {
-        translateX.value = withSpring(0, SPRING);
+        position.value = withSpring(restX, SPRING);
       }
     });
 
-  const cardStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: translateX.value }],
+  const rowStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: position.value }],
   }));
 
+  const onOuterLayout = (e: LayoutChangeEvent) => {
+    setCardWidth(e.nativeEvent.layout.width);
+  };
+
+  const rowWidth =
+    cardWidth > 0
+      ? cardWidth + addActionsRevealWidth + deleteRevealWidth
+      : undefined;
+
   return (
-    <View style={[styles.outer, style]}>
-      {leftActions && (
-        <View style={[styles.leftPanel, { width: addActionsRevealWidth }]}>
-          {leftActions.map((action, i) => (
-            <TouchableOpacity
-              key={i}
-              style={[styles.actionBtn, { backgroundColor: action.color, width: ACTION_WIDTH }]}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                action.onPress();
-                resetPosition();
-              }}
-            >
-              {action.icon}
-              <Text style={styles.actionText}>{action.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      )}
-      {rightAction && (
-        <View style={[styles.rightPanel, { width: deleteRevealWidth }]}>
-          <TouchableOpacity
-            style={[styles.actionBtn, { backgroundColor: rightAction.color }]}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              rightAction.onPress();
-              resetPosition();
-            }}
-          >
-            {rightAction.icon}
-            <Text style={styles.actionText}>{rightAction.label}</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-      <GestureDetector gesture={pan}>
-        <Animated.View style={[styles.card, cardStyle]}>
+    <View
+      style={[styles.outer, style]}
+      onLayout={onOuterLayout}
+    >
+      <Animated.View
+        style={[
+          styles.row,
+          rowStyle,
+          rowWidth ? { width: rowWidth } : undefined,
+        ]}
+      >
+        {leftActions && leftActions.length > 0 && (
+          <View style={[styles.leftPanel, { width: addActionsRevealWidth }]}>
+            {leftActions.map((action, i) => (
+              <View
+                key={i}
+                style={[
+                  styles.btnWrap,
+                  { paddingRight: i === leftActions.length - 1 ? BTN_GAP : BTN_GAP / 2 },
+                ]}
+              >
+                <TouchableOpacity
+                  style={[
+                    styles.actionBtn,
+                    { backgroundColor: action.color, width: BTN_WIDTH },
+                  ]}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    action.onPress();
+                    snapToRest();
+                  }}
+                >
+                  {action.icon}
+                  <Text style={styles.actionText}>{action.label}</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
+        )}
+
+        <GestureDetector gesture={pan}>
           <View
             style={[
-              styles.cardInner,
-              { backgroundColor: colors.glassBackground, borderColor: colors.glassBorder },
+              styles.card,
+              cardWidth > 0 ? { width: cardWidth } : { flex: 1 },
             ]}
           >
-            {children}
+            <View
+              style={[
+                styles.cardInner,
+                {
+                  backgroundColor: colors.glassBackground,
+                  borderColor: colors.glassBorder,
+                },
+              ]}
+            >
+              {children}
+            </View>
           </View>
-        </Animated.View>
-      </GestureDetector>
+        </GestureDetector>
+
+        {rightAction && (
+          <View style={[styles.rightPanel, { width: deleteRevealWidth }]}>
+            <View style={[styles.btnWrap, { paddingLeft: BTN_GAP }]}>
+              <TouchableOpacity
+                style={[
+                  styles.actionBtn,
+                  { backgroundColor: rightAction.color, width: BTN_WIDTH },
+                ]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  rightAction.onPress();
+                  snapToRest();
+                }}
+              >
+                {rightAction.icon}
+                <Text style={styles.actionText}>{rightAction.label}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+      </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   outer: {
-    position: "relative",
+    overflow: "hidden",
     marginBottom: 12,
   },
+  row: {
+    flexDirection: "row",
+    alignItems: "stretch",
+  },
+  leftPanel: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+  },
+  rightPanel: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-start",
+  },
+  btnWrap: {
+    alignSelf: "stretch",
+    justifyContent: "center",
+  },
+  actionBtn: {
+    alignSelf: "stretch",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    borderRadius: 16,
+    paddingHorizontal: 6,
+  },
+  actionText: {
+    color: "#ffffff",
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+  },
   card: {
-    zIndex: 2,
+    minHeight: 1,
   },
   cardInner: {
     borderRadius: 18,
     borderWidth: 1,
     overflow: "hidden",
     padding: 16,
-  },
-  leftPanel: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    bottom: 0,
-    flexDirection: "row",
-    zIndex: 1,
-    borderRadius: 18,
-    overflow: "hidden",
-  },
-  rightPanel: {
-    position: "absolute",
-    right: 0,
-    top: 0,
-    bottom: 0,
-    zIndex: 1,
-    borderRadius: 18,
-    overflow: "hidden",
-  },
-  actionBtn: {
     flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-  },
-  actionText: {
-    color: "#ffffff",
-    fontSize: 12,
-    fontFamily: "Inter_600SemiBold",
   },
 });
