@@ -41,10 +41,14 @@ export type AlarmTone =
   | "Digital"
   | "Radar";
 
+export type BackgroundImageId = "none" | "bg1";
+
 export type AppSettings = {
   alarmTone: AlarmTone;
   volume: number;
   vibration: boolean;
+  backgroundImage: BackgroundImageId;
+  backgroundShade: number;
 };
 
 type AppContextType = {
@@ -80,6 +84,8 @@ const defaultSettings: AppSettings = {
   alarmTone: "Default",
   volume: 0.8,
   vibration: true,
+  backgroundImage: "bg1",
+  backgroundShade: 0.55,
 };
 
 const AppContext = createContext<AppContextType | null>(null);

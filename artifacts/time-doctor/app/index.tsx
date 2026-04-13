@@ -5,6 +5,7 @@ import React, { useRef, useState } from "react";
 import {
   Animated,
   Dimensions,
+  ImageBackground,
   Modal,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -18,6 +19,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { useApp } from "@/context/AppContext";
+import { getBackground } from "@/constants/backgrounds";
 import { CountdownScreen } from "@/components/CountdownScreen";
 import { StopwatchScreen } from "@/components/StopwatchScreen";
 import { AlarmScreen } from "@/components/AlarmScreen";
@@ -36,9 +38,11 @@ export default function HomeScreen() {
   const [activeTab, setActiveTab] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
   const indicatorX = useRef(new Animated.Value(0)).current;
-  const { activeAlarmId, alarms, dismissAlarm } = useApp();
+  const { activeAlarmId, alarms, dismissAlarm, settings } = useApp();
 
   const firingAlarm = alarms.find((a) => a.id === activeAlarmId) ?? null;
+  const bg = getBackground(settings.backgroundImage);
+  const hasBackground = bg.source !== null;
 
   const tabWidth = (SCREEN_WIDTH - 48) / TABS.length;
 
@@ -68,10 +72,16 @@ export default function HomeScreen() {
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
 
-  return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: topPad, backgroundColor: colors.headerBackground }]}>
-        <Text style={[styles.appTitle, { color: colors.foreground }]}>Time Doctor</Text>
+  const headerBg = hasBackground
+    ? `rgba(0,0,0,${Math.max(0, settings.backgroundShade - 0.1)})`
+    : colors.headerBackground;
+
+  const content = (
+    <View style={styles.inner}>
+      <View style={[styles.header, { paddingTop: topPad, backgroundColor: headerBg }]}>
+        <Text style={[styles.appTitle, { color: hasBackground ? "#fff" : colors.foreground }]}>
+          Time Doctor
+        </Text>
         <TouchableOpacity
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -80,19 +90,47 @@ export default function HomeScreen() {
           style={styles.settingsBtn}
           testID="settings-btn"
         >
-          <Ionicons name="settings-outline" size={22} color={colors.foreground} />
+          <Ionicons
+            name="settings-outline"
+            size={22}
+            color={hasBackground ? "#fff" : colors.foreground}
+          />
         </TouchableOpacity>
       </View>
 
-      <View style={[styles.tabBar, { backgroundColor: colors.headerBackground, borderBottomColor: colors.border }]}>
-        <View style={[styles.tabInner, { backgroundColor: colors.muted, borderRadius: 14 }]}>
+      <View
+        style={[
+          styles.tabBar,
+          {
+            backgroundColor: headerBg,
+            borderBottomColor: hasBackground
+              ? "rgba(255,255,255,0.12)"
+              : colors.border,
+          },
+        ]}
+      >
+        <View
+          style={[
+            styles.tabInner,
+            {
+              backgroundColor: hasBackground
+                ? "rgba(255,255,255,0.10)"
+                : colors.muted,
+              borderRadius: 14,
+            },
+          ]}
+        >
           <Animated.View
             style={[
               styles.tabIndicator,
               {
                 width: tabWidth - 8,
-                backgroundColor: colors.card,
-                borderColor: colors.glassBorder,
+                backgroundColor: hasBackground
+                  ? "rgba(255,255,255,0.18)"
+                  : colors.card,
+                borderColor: hasBackground
+                  ? "rgba(255,255,255,0.25)"
+                  : colors.glassBorder,
                 transform: [{ translateX: Animated.add(indicatorX, new Animated.Value(4)) }],
               },
             ]}
@@ -110,14 +148,30 @@ export default function HomeScreen() {
               <Ionicons
                 name={tab.icon}
                 size={16}
-                color={activeTab === i ? colors.primary : colors.mutedForeground}
+                color={
+                  activeTab === i
+                    ? hasBackground
+                      ? "#60A5FA"
+                      : colors.primary
+                    : hasBackground
+                    ? "rgba(255,255,255,0.5)"
+                    : colors.mutedForeground
+                }
               />
               <Text
                 style={[
                   styles.tabLabel,
                   {
-                    color: activeTab === i ? colors.primary : colors.mutedForeground,
-                    fontFamily: activeTab === i ? "Inter_700Bold" : "Inter_400Regular",
+                    color:
+                      activeTab === i
+                        ? hasBackground
+                          ? "#60A5FA"
+                          : colors.primary
+                        : hasBackground
+                        ? "rgba(255,255,255,0.5)"
+                        : colors.mutedForeground,
+                    fontFamily:
+                      activeTab === i ? "Inter_700Bold" : "Inter_400Regular",
                   },
                 ]}
               >
@@ -157,11 +211,23 @@ export default function HomeScreen() {
         testID="alarm-modal"
       >
         <View style={styles.alarmOverlay}>
-          <View style={[styles.alarmModalCard, { backgroundColor: colors.card, borderColor: colors.glassBorder }]}>
-            <View style={[styles.alarmIconCircle, { backgroundColor: colors.primary + "22" }]}>
+          <View
+            style={[
+              styles.alarmModalCard,
+              { backgroundColor: colors.card, borderColor: colors.glassBorder },
+            ]}
+          >
+            <View
+              style={[
+                styles.alarmIconCircle,
+                { backgroundColor: colors.primary + "22" },
+              ]}
+            >
               <Ionicons name="alarm" size={48} color={colors.primary} />
             </View>
-            <Text style={[styles.alarmModalTitle, { color: colors.foreground }]}>Alarm</Text>
+            <Text style={[styles.alarmModalTitle, { color: colors.foreground }]}>
+              Alarm
+            </Text>
             {firingAlarm && (
               <Text style={[styles.alarmModalTime, { color: colors.foreground }]}>
                 {String(firingAlarm.hour).padStart(2, "0")}:
@@ -184,11 +250,43 @@ export default function HomeScreen() {
       </Modal>
     </View>
   );
+
+  if (hasBackground && bg.source) {
+    return (
+      <ImageBackground
+        source={bg.source}
+        style={styles.root}
+        resizeMode="cover"
+      >
+        <View
+          style={[
+            styles.shadeOverlay,
+            { backgroundColor: `rgba(0,0,0,${settings.backgroundShade})` },
+          ]}
+        />
+        {content}
+      </ImageBackground>
+    );
+  }
+
+  return (
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      {content}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  shadeOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 0,
+  },
+  inner: {
+    flex: 1,
+    zIndex: 1,
   },
   header: {
     flexDirection: "row",
