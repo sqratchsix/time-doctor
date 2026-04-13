@@ -15,6 +15,7 @@ import { GlassCard } from "@/components/GlassCard";
 import { ScrollPicker } from "@/components/ScrollPicker";
 import { SwipeableCard } from "@/components/SwipeableCard";
 
+const INSTANCE_CARD_HEIGHT = 214;
 const HOURS_12 = Array.from({ length: 12 }, (_, i) =>
   String(i + 1).padStart(2, "0")
 );
@@ -174,6 +175,7 @@ const styles = StyleSheet.create({
   },
   pickerCard: {
     marginBottom: 16,
+    height: INSTANCE_CARD_HEIGHT,
   },
   pickerInner: {
     paddingHorizontal: 20,

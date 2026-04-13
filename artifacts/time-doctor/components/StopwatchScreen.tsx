@@ -14,6 +14,7 @@ import { GlassCard } from "@/components/GlassCard";
 import { SwipeableCard } from "@/components/SwipeableCard";
 import { TimeDisplay } from "@/components/TimeDisplay";
 
+const INSTANCE_CARD_HEIGHT = 214;
 const ITEM_HEIGHT = 48;
 
 function PickerDisplay({
@@ -213,6 +214,7 @@ const styles = StyleSheet.create({
   },
   mainCard: {
     marginBottom: 16,
+    height: INSTANCE_CARD_HEIGHT,
   },
   pickerInner: {
     paddingHorizontal: 20,
