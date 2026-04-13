@@ -185,15 +185,16 @@ const styles = StyleSheet.create({
   },
   mainCard: {
     marginBottom: 16,
+    height: 214,
   },
   mainInner: {
-    paddingTop: 32,
-    paddingBottom: 24,
+    flex: 1,
+    paddingVertical: 16,
     paddingHorizontal: 16,
     alignItems: "center",
+    justifyContent: "space-evenly",
   },
   displayArea: {
-    marginBottom: 32,
     alignItems: "center",
   },
   controls: {

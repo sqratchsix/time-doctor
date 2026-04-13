@@ -153,13 +153,6 @@ export function CountdownScreen() {
             />
           </View>
           <View style={styles.pickerFooter}>
-            <View style={styles.pickerLabels}>
-              <Text style={[styles.pickerLabel, { color: colors.mutedForeground }]}>HRS</Text>
-              <View style={{ width: 24 }} />
-              <Text style={[styles.pickerLabel, { color: colors.mutedForeground }]}>MIN</Text>
-              <View style={{ width: 24 }} />
-              <Text style={[styles.pickerLabel, { color: colors.mutedForeground }]}>SEC</Text>
-            </View>
             <TouchableOpacity
               style={[styles.fab, { backgroundColor: colors.primary }]}
               onPress={handleAdd}
@@ -218,19 +211,8 @@ const styles = StyleSheet.create({
   pickerFooter: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    justifyContent: "flex-end",
     marginTop: 6,
-  },
-  pickerLabels: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  pickerLabel: {
-    fontSize: 11,
-    fontFamily: "Inter_600SemiBold",
-    letterSpacing: 1.5,
-    width: 72,
-    textAlign: "center",
   },
   fab: {
     width: 40,

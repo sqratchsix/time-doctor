@@ -116,7 +116,7 @@ export function AlarmScreen() {
               selectedIndex={hIdx}
               onSelect={setHIdx}
               width={72}
-              itemHeight={48}
+              itemHeight={36}
             />
             <Text style={[styles.colon, { color: colors.mutedForeground }]}>:</Text>
             <ScrollPicker
@@ -124,7 +124,7 @@ export function AlarmScreen() {
               selectedIndex={mIdx}
               onSelect={setMIdx}
               width={72}
-              itemHeight={48}
+              itemHeight={36}
             />
             <View style={styles.ampmSpacer} />
             <ScrollPicker
@@ -132,7 +132,7 @@ export function AlarmScreen() {
               selectedIndex={ampmIdx}
               onSelect={setAmpmIdx}
               width={64}
-              itemHeight={48}
+              itemHeight={36}
             />
           </View>
           <View style={styles.pickerLabels}>
@@ -180,17 +180,17 @@ const styles = StyleSheet.create({
   },
   pickerCard: {
     marginBottom: 16,
+    height: 214,
   },
   pickerInner: {
     paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 16,
+    paddingTop: 14,
+    paddingBottom: 14,
   },
   pickerRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    height: 240,
   },
   colon: {
     fontSize: 28,
@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     marginTop: 4,
-    marginBottom: 12,
+    marginBottom: 8,
   },
   pickerLabel: {
     fontSize: 11,
